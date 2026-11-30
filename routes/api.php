@@ -7,6 +7,9 @@ use App\Http\Controllers\PetController;
 use App\Http\Controllers\AgendamentoController;
 use App\Http\Controllers\VeterinarioController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CodigoEmailController;
+use App\Http\Controllers\DashboardProfissionalController;
+use App\Http\Controllers\ProntuarioController;
 
 use App\Http\Middleware\EnsureVeterinarioVerificado;
 
@@ -14,24 +17,18 @@ use App\Http\Middleware\EnsureVeterinarioVerificado;
 |--------------------------------------------------------------------------
 | 1. Rotas públicas
 |--------------------------------------------------------------------------
-|
-| Não exigem autenticação.
-|
 */
 
-// Login de veterinário
 Route::post(
     '/login',
     [AuthController::class, 'login']
 );
 
-// Cadastro de veterinário
 Route::post(
     '/register',
     [AuthController::class, 'register']
 );
 
-// Busca pública de veterinários aprovados
 Route::get(
     '/veterinarios/buscar',
     [VeterinarioController::class, 'index']
@@ -39,18 +36,33 @@ Route::get(
 
 /*
 |--------------------------------------------------------------------------
-| 2. Rotas autenticadas
+| 2. Recuperação de senha
 |--------------------------------------------------------------------------
-|
-| Exigem token válido, mas não exigem
-| que o CRMV esteja aprovado.
-|
+*/
+
+Route::post(
+    '/senha/recuperacao/solicitar',
+    [CodigoEmailController::class, 'solicitarRecuperacao']
+)->middleware('throttle:15,1');
+
+Route::post(
+    '/senha/recuperacao/redefinir',
+    [CodigoEmailController::class, 'redefinirSenha']
+)->middleware('throttle:15,1');
+
+/*
+|--------------------------------------------------------------------------
+| 3. Autenticação profissional
+|--------------------------------------------------------------------------
 */
 
 Route::middleware('auth:sanctum')->group(function () {
 
-    // Permite que o veterinário encerre sua sessão
-    // mesmo enquanto aguarda aprovação do CRMV.
+    Route::get(
+        '/me',
+        [AuthController::class, 'me']
+    );
+
     Route::post(
         '/logout',
         [AuthController::class, 'logout']
@@ -58,40 +70,69 @@ Route::middleware('auth:sanctum')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | 3. Rotas profissionais
+    | 4. Confirmação de e-mail
     |--------------------------------------------------------------------------
-    |
-    | Exigem autenticação e autorização profissional.
-    |
+    */
+
+    Route::post(
+        '/email/verificacao/enviar',
+        [CodigoEmailController::class, 'enviarVerificacao']
+    )->middleware('throttle:15,1');
+
+    Route::post(
+        '/email/verificacao/confirmar',
+        [CodigoEmailController::class, 'confirmarVerificacao']
+    )->middleware('throttle:15,1');
+
+    /*
+    |--------------------------------------------------------------------------
+    | 5. Recursos profissionais protegidos
+    |--------------------------------------------------------------------------
     */
 
     Route::middleware(
         EnsureVeterinarioVerificado::class
     )->group(function () {
 
-        // Gestão de veterinários
+        Route::get(
+            '/dashboard-profissional',
+            [DashboardProfissionalController::class, 'index']
+        );
+
         Route::apiResource(
             'veterinarios',
             VeterinarioController::class
         );
 
-        // Gestão de tutores
         Route::apiResource(
             'tutores',
             TutorController::class
         );
 
-        // Gestão de pets
         Route::apiResource(
             'pets',
             PetController::class
         );
 
-        // Gestão de agendamentos
         Route::apiResource(
             'agendamentos',
             AgendamentoController::class
         );
 
+        // Histórico clínico do profissional.
+        Route::get(
+            '/prontuarios',
+            [ProntuarioController::class, 'index']
+        );
+
+        Route::post(
+            '/prontuarios',
+            [ProntuarioController::class, 'store']
+        );
+
+        Route::get(
+            '/prontuarios/{id}',
+            [ProntuarioController::class, 'show']
+        );
     });
 });

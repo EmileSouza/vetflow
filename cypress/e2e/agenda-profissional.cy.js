@@ -1,0 +1,138 @@
+describe('VetFlow - Agenda profissional', () => {
+  const baseUrl = 'http://vetflow.test'
+
+  const veterinario = {
+    id: 9001,
+    nome: 'Lucas Teste',
+    email: 'lucas.qa@example.test',
+    ativo: true,
+    status_crmv: 'aprovado',
+    email_verified_at: '2026-11-26T10:00:00.000Z'
+  }
+
+  function prepararSessao(window) {
+    window.sessionStorage.setItem(
+      'vetflow_token',
+      'token-cypress-agenda'
+    )
+
+    window.sessionStorage.setItem(
+      'vetflow_user',
+      JSON.stringify(veterinario)
+    )
+  }
+
+  beforeEach(() => {
+    cy.intercept('GET', '**/api/me', {
+      statusCode: 200,
+      body: { veterinario }
+    }).as('sessao')
+  })
+
+  function abrirAgenda() {
+    cy.visit(`${baseUrl}/agenda`, {
+      onBeforeLoad: prepararSessao
+    })
+
+    cy.wait('@sessao')
+  }
+
+  // AGENDA-001
+  it('mostra agendamentos reais da API', () => {
+    cy.intercept('GET', '**/api/agendamentos', {
+      statusCode: 200,
+      body: {
+        data: [
+          {
+            id: 71,
+            data_hora: '2026-12-10T09:30:00',
+            tipo: 'Vacinação',
+            status: 'confirmado',
+            observacao: 'Reforço de vacina',
+            pet: {
+              id: 10,
+              nome: 'Fifi',
+              tutor: {
+                id: 20,
+                nome: 'Ana Maria'
+              }
+            }
+          }
+        ]
+      }
+    }).as('listarAgenda')
+
+    abrirAgenda()
+
+    cy.wait('@listarAgenda')
+
+    cy.get('[data-cy="agenda-item"]')
+      .should('have.length', 1)
+
+    cy.contains('Fifi').should('be.visible')
+    cy.contains('Ana Maria').should('be.visible')
+    cy.contains('09:30').should('be.visible')
+    cy.contains('Vacinação').should('be.visible')
+
+    // Os dados fictícios antigos não podem aparecer.
+    cy.contains('Mel').should('not.exist')
+    cy.contains('Nina').should('not.exist')
+    cy.contains('Thor').should('not.exist')
+
+    cy.contains('button', 'Ver').click()
+
+    cy.contains('Reforço de vacina')
+      .should('be.visible')
+  })
+
+  // AGENDA-002
+  it('mostra estado vazio sem atendimentos fictícios', () => {
+    cy.intercept('GET', '**/api/agendamentos', {
+      statusCode: 200,
+      body: {
+        data: []
+      }
+    }).as('listarAgenda')
+
+    abrirAgenda()
+
+    cy.wait('@listarAgenda')
+
+    cy.get('[data-cy="agenda-vazia"]')
+      .should('be.visible')
+
+    cy.contains('Nenhum agendamento cadastrado')
+      .should('be.visible')
+
+    cy.get('[data-cy="agenda-item"]')
+      .should('not.exist')
+
+    const hoje = new Intl.DateTimeFormat('pt-BR', {
+      day: 'numeric',
+      month: 'long'
+    }).format(new Date())
+
+    cy.get('[data-cy="agenda-hoje"]')
+      .should('contain.text', hoje)
+  })
+
+  // AGENDA-003
+  it('mostra erro quando a API não responde', () => {
+    cy.intercept('GET', '**/api/agendamentos', {
+      statusCode: 500,
+      body: {
+        message: 'Erro de teste'
+      }
+    }).as('erroAgenda')
+
+    abrirAgenda()
+
+    cy.wait('@erroAgenda')
+
+    cy.contains('Não foi possível consultar sua agenda.')
+      .should('be.visible')
+
+    cy.get('[data-cy="agenda-item"]')
+      .should('not.exist')
+  })
+})

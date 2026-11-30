@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Veterinario;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -15,20 +16,31 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        $veterinario = Veterinario::where('email', $request->email)->first();
+        $veterinario = Veterinario::where(
+            'email',
+            $request->email
+        )->first();
 
-        if (! $veterinario || ! Hash::check($request->password, $veterinario->password)) {
+        if (
+            ! $veterinario ||
+            ! Hash::check(
+                $request->password,
+                $veterinario->password
+            )
+        ) {
             return response()->json([
-                'message' => 'Credenciais inválidas'
+                'message' => 'Credenciais inválidas',
             ], 401);
         }
 
-        $token = $veterinario->createToken('vetflow-token')->plainTextToken;
+        $token = $veterinario
+            ->createToken('vetflow-token')
+            ->plainTextToken;
 
         return response()->json([
             'message' => 'Login realizado com sucesso!',
             'token' => $token,
-            'veterinario' => $veterinario
+            'veterinario' => $veterinario,
         ]);
     }
 
@@ -47,21 +59,65 @@ class AuthController extends Controller
 
         $veterinario = Veterinario::create($validated);
 
-        $token = $veterinario->createToken('vetflow-token')->plainTextToken;
+        $token = $veterinario
+            ->createToken('vetflow-token')
+            ->plainTextToken;
 
         return response()->json([
             'message' => 'Cadastro realizado com sucesso!',
             'token' => $token,
-            'veterinario' => $veterinario
+            'veterinario' => $veterinario,
         ], 201);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $veterinario = $request->user();
+
+        if (! ($veterinario instanceof Veterinario)) {
+            return response()->json([
+                'message' => 'Acesso exclusivo para veterinários.',
+            ], 403);
+        }
+
+        // Sempre consultar os dados atuais do banco.
+        $veterinario->refresh();
+
+        return response()->json([
+            'veterinario' => [
+                'id' => $veterinario->id,
+                'nome' => $veterinario->nome,
+                'email' => $veterinario->email,
+                'crmv' => $veterinario->crmv,
+                'crmv_uf' => $veterinario->crmv_uf,
+                'cidade' => $veterinario->cidade,
+                'uf' => $veterinario->uf,
+
+                'email_verified_at' =>
+                    $veterinario->email_verified_at,
+
+                'status_crmv' =>
+                    $veterinario->status_crmv,
+
+                'ativo' => (bool) $veterinario->ativo,
+
+                'motivo_rejeicao_crmv' =>
+                    $veterinario->status_crmv ===
+                    Veterinario::CRMV_REJEITADO
+                        ? $veterinario->motivo_rejeicao_crmv
+                        : null,
+            ],
+        ]);
     }
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $request->user()
+            ->currentAccessToken()
+            ->delete();
 
         return response()->json([
-            'message' => 'Deslogado com sucesso!'
+            'message' => 'Deslogado com sucesso!',
         ]);
     }
 }

@@ -1,54 +1,48 @@
 <template>
-  <div class="min-h-screen bg-slate-100">
-    <div class="mx-auto flex min-h-screen max-w-6xl items-center justify-center p-6">
-      <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl shadow-slate-200/60">
-
-        <!-- Identidade -->
+  <div class="min-h-screen bg-slate-100 px-4 py-10">
+    <div class="mx-auto max-w-xl">
+      <div
+        class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/60 sm:p-9"
+      >
         <div class="mb-8 text-center">
           <div
-            class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"
+            class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-3xl"
           >
-            <svg
-              viewBox="0 0 64 64"
-              class="h-8 w-8"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M20 18c-4.418 0-8 3.582-8 8 0 2.447 1.111 4.624 2.85 6.074L16 42h14l-4.4-9.926A7.954 7.954 0 0 0 28 26c0-4.418-3.582-8-8-8Zm24 0c-4.418 0-8 3.582-8 8 0 2.447 1.111 4.624 2.85 6.074L40 42h14l-4.4-9.926A7.954 7.954 0 0 0 52 26c0-4.418-3.582-8-8-8ZM32 8c-7.732 0-14 6.268-14 14v4h28v-4c0-7.732-6.268-14-14-14Zm-10 28h20v6H22v-6Zm-7 10h34v4H15v-4Z"
-                fill="currentColor"
-              />
-            </svg>
+            🐾
           </div>
 
-          <h1 class="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 class="text-3xl font-bold text-slate-900">
             Criar sua conta
           </h1>
 
-          <p class="mt-2 text-sm text-slate-500">
-            Cadastre-se para começar a usar o VetFlow
+          <p class="mt-3 text-sm leading-6 text-slate-500">
+            Cadastre-se no VetFlow. Depois, confirme seu
+            e-mail e aguarde a análise do CRMV.
           </p>
         </div>
 
-        <!-- Formulário -->
-        <form @submit.prevent="handleRegister" class="space-y-4">
-
+        <form
+          class="space-y-5"
+          @submit.prevent="handleRegister"
+        >
           <!-- Nome -->
           <div>
             <label
               for="nome"
               class="mb-2 block text-sm font-medium text-slate-700"
             >
-              Nome
+              Nome completo *
             </label>
 
             <input
               id="nome"
-              v-model="form.nome"
+              v-model.trim="form.nome"
               type="text"
+              required
+              maxlength="255"
               autocomplete="name"
               placeholder="Seu nome completo"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              :class="classeCampo"
             />
           </div>
 
@@ -58,16 +52,23 @@
               for="crmv"
               class="mb-2 block text-sm font-medium text-slate-700"
             >
-              CRMV
+              CRMV *
             </label>
 
             <input
               id="crmv"
-              v-model="form.crmv"
+              v-model.trim="form.crmv"
               type="text"
+              required
+              maxlength="50"
               placeholder="Ex.: 12345"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              :class="classeCampo"
             />
+
+            <p class="mt-2 text-xs text-slate-500">
+              O registro informado será analisado
+              pela equipe administrativa.
+            </p>
           </div>
 
           <!-- E-mail -->
@@ -76,16 +77,18 @@
               for="email"
               class="mb-2 block text-sm font-medium text-slate-700"
             >
-              E-mail
+              E-mail *
             </label>
 
             <input
               id="email"
-              v-model="form.email"
+              v-model.trim="form.email"
               type="email"
+              required
+              maxlength="255"
               autocomplete="email"
               placeholder="seu@email.com"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              :class="classeCampo"
             />
           </div>
 
@@ -100,10 +103,12 @@
 
             <input
               id="telefone"
-              v-model="form.telefone"
+              v-model.trim="form.telefone"
               type="tel"
+              maxlength="30"
+              autocomplete="tel"
               placeholder="(00) 00000-0000"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              :class="classeCampo"
             />
           </div>
 
@@ -118,86 +123,73 @@
 
             <input
               id="especialidade"
-              v-model="form.especialidade"
+              v-model.trim="form.especialidade"
               type="text"
+              maxlength="255"
               placeholder="Ex.: Clínica de pequenos animais"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              :class="classeCampo"
             />
           </div>
-            <!-- Localização -->
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-  <!-- Cidade -->
-  <div class="sm:col-span-2">
-    <label
-      for="cidade"
-      class="mb-2 block text-sm font-medium text-slate-700"
-    >
-      Cidade
-    </label>
 
-    <input
-      id="cidade"
-      v-model="form.cidade"
-      type="text"
-      autocomplete="address-level2"
-      placeholder="Ex.: Ibirité"
-      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-    />
-  </div>
+          <!-- Localização -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="sm:col-span-2">
+              <label
+                for="cidade"
+                class="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Cidade *
+              </label>
 
-  <!-- Estado -->
-  <div>
-    <label
-      for="uf"
-      class="mb-2 block text-sm font-medium text-slate-700"
-    >
-      Estado
-    </label>
+              <input
+                id="cidade"
+                v-model.trim="form.cidade"
+                type="text"
+                required
+                maxlength="100"
+                autocomplete="address-level2"
+                placeholder="Ex.: Ibirité"
+                :class="classeCampo"
+              />
+            </div>
 
-    <select
-      id="uf"
-      v-model="form.uf"
-      autocomplete="address-level1"
-      class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-    >
-      <option value="" disabled>UF</option>
-      <option value="AC">AC</option>
-      <option value="AL">AL</option>
-      <option value="AP">AP</option>
-      <option value="AM">AM</option>
-      <option value="BA">BA</option>
-      <option value="CE">CE</option>
-      <option value="DF">DF</option>
-      <option value="ES">ES</option>
-      <option value="GO">GO</option>
-      <option value="MA">MA</option>
-      <option value="MT">MT</option>
-      <option value="MS">MS</option>
-      <option value="MG">MG</option>
-      <option value="PA">PA</option>
-      <option value="PB">PB</option>
-      <option value="PR">PR</option>
-      <option value="PE">PE</option>
-      <option value="PI">PI</option>
-      <option value="RJ">RJ</option>
-      <option value="RN">RN</option>
-      <option value="RS">RS</option>
-      <option value="RO">RO</option>
-      <option value="RR">RR</option>
-      <option value="SC">SC</option>
-      <option value="SP">SP</option>
-      <option value="SE">SE</option>
-      <option value="TO">TO</option>
-       </select>
-        </div>
-         </div>
+            <div>
+              <label
+                for="uf"
+                class="mb-2 block text-sm font-medium text-slate-700"
+              >
+                Estado *
+              </label>
+
+              <select
+                id="uf"
+                v-model="form.uf"
+                required
+                autocomplete="address-level1"
+                :class="classeCampo"
+              >
+                <option value="" disabled>
+                  UF
+                </option>
+
+                <option
+                  v-for="uf in estados"
+                  :key="uf"
+                  :value="uf"
+                >
+                  {{ uf }}
+                </option>
+              </select>
+            </div>
+          </div>
+
           <!-- Senha -->
           <div>
             <label
               for="password"
               class="mb-2 block text-sm font-medium text-slate-700"
             >
-              Senha
+              Senha *
             </label>
 
             <div class="relative">
@@ -205,89 +197,122 @@
                 id="password"
                 v-model="form.password"
                 :type="showPassword ? 'text' : 'password'"
+                required
+                minlength="8"
                 autocomplete="new-password"
                 placeholder="Mínimo de 8 caracteres"
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                :class="classeCampo"
+                class="pr-24"
               />
 
               <button
                 type="button"
+                :aria-label="
+                  showPassword
+                    ? 'Ocultar senha'
+                    : 'Mostrar senha'
+                "
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-emerald-700"
                 @click="showPassword = !showPassword"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
-                aria-label="Mostrar senha"
               >
-                👁
+                {{ showPassword ? 'Ocultar' : 'Mostrar' }}
               </button>
             </div>
           </div>
 
-          <!-- Confirmar senha -->
+          <!-- Confirmação de senha -->
           <div>
             <label
               for="password_confirmation"
               class="mb-2 block text-sm font-medium text-slate-700"
             >
-              Confirmar senha
+              Confirmar senha *
             </label>
 
             <div class="relative">
               <input
                 id="password_confirmation"
                 v-model="form.password_confirmation"
-                :type="showConfirmPassword ? 'text' : 'password'"
+                :type="
+                  showConfirmPassword
+                    ? 'text'
+                    : 'password'
+                "
+                required
+                minlength="8"
                 autocomplete="new-password"
-                placeholder="Digite a senha novamente"
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Digite sua senha novamente"
+                :class="classeCampo"
+                class="pr-24"
               />
 
               <button
                 type="button"
-                @click="showConfirmPassword = !showConfirmPassword"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
-                aria-label="Mostrar confirmação da senha"
+                :aria-label="
+                  showConfirmPassword
+                    ? 'Ocultar confirmação da senha'
+                    : 'Mostrar confirmação da senha'
+                "
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-emerald-700"
+                @click="
+                  showConfirmPassword = !showConfirmPassword
+                "
               >
-                👁
+                {{
+                  showConfirmPassword
+                    ? 'Ocultar'
+                    : 'Mostrar'
+                }}
               </button>
             </div>
           </div>
 
-          <!-- Botão -->
+          <div
+            class="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900"
+          >
+            Ao concluir o cadastro, você poderá confirmar
+            seu e-mail. As funcionalidades profissionais
+            somente serão disponibilizadas após a
+            aprovação do CRMV.
+          </div>
+
           <button
             type="submit"
             :disabled="loading"
-            class="w-full rounded-xl bg-emerald-600 px-4 py-3 text-base font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="w-full rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {{ loading ? 'Criando conta...' : 'Criar conta' }}
+            {{
+              loading
+                ? 'Criando conta...'
+                : 'Criar conta'
+            }}
           </button>
         </form>
 
-        <!-- Mensagem -->
         <div
           v-if="status.message"
+          class="mt-5 rounded-xl border p-4 text-sm"
           :class="
             status.type === 'success'
-              ? 'mt-5 border border-emerald-200 bg-emerald-50 text-emerald-700'
-              : 'mt-5 border border-red-200 bg-red-50 text-red-700'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-700'
           "
-          class="rounded-xl p-3 text-sm"
+          role="status"
           aria-live="polite"
         >
           {{ status.message }}
         </div>
 
-        <!-- Voltar -->
-        <div class="mt-6 text-center text-sm text-slate-600">
+        <div class="mt-7 text-center text-sm text-slate-600">
           Já possui uma conta?
 
-          <button
-            type="button"
-            @click="goToLogin"
-            class="font-semibold text-emerald-600 hover:text-emerald-700"
+          <RouterLink
+            :to="{ name: 'Login' }"
+            class="font-semibold text-emerald-700 hover:underline"
           >
             Entrar
-          </button>
+          </RouterLink>
         </div>
-
       </div>
     </div>
   </div>
@@ -296,11 +321,22 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
 import { authService } from '../services/authService'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
+
+const classeCampo =
+  'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
+
+const estados = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF',
+  'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA',
+  'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS',
+  'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
+]
 
 const form = reactive({
   nome: '',
@@ -323,7 +359,26 @@ const status = ref({
   message: ''
 })
 
-const handleRegister = async () => {
+function obterMensagemErro(error) {
+  const erros = error.response?.data?.errors
+
+  if (erros) {
+    const primeiroErro = Object.values(erros)[0]?.[0]
+
+    if (primeiroErro) {
+      return primeiroErro
+    }
+  }
+
+  return (
+    error.response?.data?.message ||
+    'Não foi possível realizar o cadastro.'
+  )
+}
+
+async function handleRegister() {
+  if (loading.value) return
+
   status.value = {
     type: '',
     message: ''
@@ -342,7 +397,14 @@ const handleRegister = async () => {
       type: 'error',
       message: 'Preencha todos os campos obrigatórios.'
     }
+    return
+  }
 
+  if (form.password.length < 8) {
+    status.value = {
+      type: 'error',
+      message: 'A senha deve ter pelo menos 8 caracteres.'
+    }
     return
   }
 
@@ -351,42 +413,37 @@ const handleRegister = async () => {
       type: 'error',
       message: 'As senhas não são iguais.'
     }
-
     return
   }
 
   loading.value = true
 
   try {
-    const { data } = await authService.register(form)
+    const payload = {
+      ...form,
+      email: form.email.trim().toLowerCase()
+    }
+
+    const { data } = await authService.register(payload)
+
+    if (!data?.token || !data?.veterinario) {
+      throw new Error('Resposta de cadastro inválida.')
+    }
 
     auth.login(data.token, data.veterinario)
 
-    router.replace('/dashboard')
+    // A conta foi criada, mas o CRMV permanece
+    // pendente até a verificação administrativa.
+    await router.replace({
+      name: 'VerificarEmail'
+    })
   } catch (error) {
-    const errors = error.response?.data?.errors
-
-    if (errors) {
-      const firstError = Object.values(errors)[0]?.[0]
-
-      status.value = {
-        type: 'error',
-        message: firstError || 'Não foi possível realizar o cadastro.'
-      }
-    } else {
-      status.value = {
-        type: 'error',
-        message:
-          error.response?.data?.message ||
-          'Não foi possível realizar o cadastro.'
-      }
+    status.value = {
+      type: 'error',
+      message: obterMensagemErro(error)
     }
   } finally {
     loading.value = false
   }
-}
-
-const goToLogin = () => {
-  router.push('/login')
 }
 </script>

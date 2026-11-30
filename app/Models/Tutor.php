@@ -11,6 +11,8 @@ class Tutor extends Model
 
     protected $table = 'tutores';
 
+    // O veterinario_id NÃO é preenchível em massa:
+    // ele será atribuído pelo backend autenticado.
     protected $fillable = [
         'nome',
         'cpf',
@@ -18,4 +20,14 @@ class Tutor extends Model
         'email',
         'endereco',
     ];
+
+    public function veterinario()
+    {
+        return $this->belongsTo(Veterinario::class);
+    }
+
+    public function pets()
+    {
+        return $this->hasMany(Pet::class);
+    }
 }

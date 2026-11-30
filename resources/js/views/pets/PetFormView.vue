@@ -2,145 +2,165 @@
   <div class="flex min-h-screen bg-[#F9FAFB]">
     <AppSidebar />
 
-    <main class="flex-1">
+    <main class="min-w-0 flex-1">
       <AppHeader title="Cadastrar pet" />
 
       <div class="p-6">
         <div class="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <form @submit.prevent="savePet" class="space-y-6" novalidate>
+          <h2 class="mb-2 text-xl font-semibold">
+            Dados do animal
+          </h2>
+
+          <p class="mb-6 text-sm text-slate-500">
+            Cadastre um pet para um dos seus tutores.
+          </p>
+
+          <div v-if="carregandoTutores" class="mb-5 text-sm text-slate-500">
+            Carregando tutores...
+          </div>
+
+          <div
+            v-if="erro"
+            role="alert"
+            class="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            {{ erro }}
+          </div>
+
+          <div
+            v-if="!carregandoTutores && !tutores.length"
+            class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            Você precisa cadastrar um tutor antes de adicionar um pet.
+
+            <RouterLink
+              to="/tutores/novo"
+              class="ml-1 font-bold underline"
+            >
+              Cadastrar tutor
+            </RouterLink>
+          </div>
+
+          <form class="space-y-6" @submit.prevent="salvar">
             <div class="grid gap-6 md:grid-cols-[220px_1fr]">
               <div class="flex flex-col items-center">
-                <div class="relative">
-                  <div
-                    class="flex h-52 w-52 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-5xl text-slate-400"
-                  >
-                    <img
-                      v-if="photoPreview"
-                      :src="photoPreview"
-                      alt="Preview do pet"
-                      class="h-full w-full object-cover"
-                    />
-                    <span v-else>🐾</span>
-                  </div>
+                <div
+                  class="flex h-52 w-52 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50"
+                >
+                  <img
+                    v-if="fotoPreview"
+                    :src="fotoPreview"
+                    alt="Prévia da foto do pet"
+                    class="h-full w-full object-cover"
+                  />
 
-                  <label
-                    class="mt-3 inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                  >
-                    <input
-                      type="file"
-                      accept="image/*"
-                      class="hidden"
-                      @change="handleFileChange"
-                    />
-                    Enviar foto
-                  </label>
+                  <span v-else class="text-6xl" aria-hidden="true">
+                    🐾
+                  </span>
                 </div>
+
+                <label
+                  for="foto-pet"
+                  class="mt-3 cursor-pointer rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+                >
+                  Escolher foto
+                </label>
+
+                <input
+                  id="foto-pet"
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif"
+                  class="sr-only"
+                  @change="selecionarFoto"
+                />
+
+                <p class="mt-2 text-center text-xs text-slate-500">
+                  JPG, PNG ou GIF. Máximo de 2 MB.
+                </p>
+
+                <p
+                  v-if="foto"
+                  class="mt-1 max-w-52 break-all text-center text-xs text-emerald-700"
+                >
+                  {{ foto.name }}
+                </p>
               </div>
 
               <div class="grid gap-5 md:grid-cols-2">
-                <div class="md:col-span-2">
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Nome *
-                  </label>
+                <label class="text-sm font-medium md:col-span-2">
+                  Nome *
                   <input
-                    v-model="form.name"
-                    type="text"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 placeholder:text-slate-400 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                    placeholder="Digite o nome do pet"
+                    v-model.trim="form.nome"
+                    required
+                    maxlength="255"
+                    class="campo mt-2"
+                    placeholder="Ex.: Mel"
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Espécie *
-                  </label>
-                  <select
-                    v-model="form.species"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                  >
+                <label class="text-sm font-medium">
+                  Espécie *
+                  <select v-model="form.especie" required class="campo mt-2">
                     <option value="Cachorro">Cachorro</option>
                     <option value="Gato">Gato</option>
-                    <option value="Outros">Outros</option>
+                    <option value="Outro">Outro</option>
                   </select>
-                </div>
+                </label>
 
-                <div>
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Raça
-                  </label>
+                <label class="text-sm font-medium">
+                  Raça
                   <input
-                    v-model="form.breed"
-                    type="text"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 placeholder:text-slate-400 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                    placeholder="Ex: Labrador"
+                    v-model.trim="form.raca"
+                    maxlength="255"
+                    class="campo mt-2"
+                    placeholder="Ex.: Shih Tzu"
                   />
-                </div>
+                </label>
 
-                <div>
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Sexo
-                  </label>
-                  <select
-                    v-model="form.sex"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                  >
-                    <option value="Macho">Macho</option>
-                    <option value="Fêmea">Fêmea</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Data de nascimento
-                  </label>
+                <label class="text-sm font-medium">
+                  Data de nascimento
                   <input
-                    v-model="form.birthDate"
+                    v-model="form.data_nascimento"
                     type="date"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+                    class="campo mt-2"
                   />
-                </div>
+                </label>
 
-                <div class="md:col-span-2">
-                  <label class="mb-2 block text-sm font-medium text-slate-700">
-                    Tutor *
-                  </label>
+                <label class="text-sm font-medium">
+                  Tutor *
                   <select
-                    v-model="form.tutorId"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+                    v-model="form.tutor_id"
+                    required
+                    class="campo mt-2"
                   >
-                    <option value="">Selecione o tutor</option>
-                    <option v-for="tutor in tutors" :key="tutor.id" :value="tutor.id">
-                      {{ tutor.name }}
+                    <option value="">Selecione um tutor</option>
+
+                    <option
+                      v-for="tutor in tutores"
+                      :key="tutor.id"
+                      :value="String(tutor.id)"
+                    >
+                      {{ tutor.nome }}
                     </option>
                   </select>
-                </div>
+                </label>
               </div>
             </div>
 
-            <div
-              v-if="status.message"
-              :class="status.type === 'success'
-                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border border-red-200 bg-red-50 text-red-700'"
-              class="rounded-lg p-3 text-sm"
-            >
-              {{ status.message }}
-            </div>
-
-            <div class="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                @click="goBack"
-                class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+              <RouterLink
+                to="/pets"
+                class="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold"
               >
                 Cancelar
-              </button>
+              </RouterLink>
 
               <button
                 type="submit"
-                class="rounded-lg bg-[#10B981] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#059669]"
+                :disabled="salvando || carregandoTutores || !tutores.length"
+                class="rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
-                Salvar
+                {{ salvando ? 'Salvando pet...' : 'Salvar pet' }}
               </button>
             </div>
           </form>
@@ -151,65 +171,150 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
+import { profissionalApi } from '../../services/profissionalApi'
 
 const router = useRouter()
 
-const tutors = [
-  { id: 1, name: 'Maria Silva' },
-  { id: 2, name: 'João Santos' },
-  { id: 3, name: 'Ana Oliveira' }
-]
+const tutores = ref([])
+const carregandoTutores = ref(true)
+const salvando = ref(false)
+const erro = ref('')
+const foto = ref(null)
+const fotoPreview = ref('')
 
 const form = reactive({
-  name: '',
-  species: 'Cachorro',
-  breed: '',
-  sex: 'Macho',
-  birthDate: '',
-  tutorId: ''
+  nome: '',
+  especie: 'Cachorro',
+  raca: '',
+  data_nascimento: '',
+  tutor_id: ''
 })
 
-const photoPreview = ref('')
-const status = ref({
-  type: '',
-  message: ''
-})
-
-const handleFileChange = (event) => {
-  const file = event.target.files?.[0]
-  if (!file) return
-
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    photoPreview.value = e.target?.result || ''
+function limparPreview() {
+  if (fotoPreview.value) {
+    URL.revokeObjectURL(fotoPreview.value)
   }
-  reader.readAsDataURL(file)
+
+  fotoPreview.value = ''
 }
 
-const savePet = () => {
-  if (!form.name || !form.tutorId) {
-    status.value = {
-      type: 'error',
-      message: 'Nome e tutor são obrigatórios.'
-    }
+function selecionarFoto(evento) {
+  const arquivo = evento.target.files?.[0]
+
+  limparPreview()
+  foto.value = null
+  erro.value = ''
+
+  if (!arquivo) return
+
+  const tiposPermitidos = [
+    'image/jpeg',
+    'image/png',
+    'image/gif'
+  ]
+
+  if (!tiposPermitidos.includes(arquivo.type)) {
+    erro.value = 'Escolha uma imagem JPG, PNG ou GIF.'
+    evento.target.value = ''
     return
   }
 
-  status.value = {
-    type: 'success',
-    message: 'Pet cadastrado com sucesso.'
+  if (arquivo.size > 2 * 1024 * 1024) {
+    erro.value = 'A imagem deve ter no máximo 2 MB.'
+    evento.target.value = ''
+    return
   }
 
-  setTimeout(() => {
-    router.push('/pets')
-  }, 600)
+  foto.value = arquivo
+  fotoPreview.value = URL.createObjectURL(arquivo)
 }
 
-const goBack = () => {
-  router.back()
+async function carregarTutores() {
+  carregandoTutores.value = true
+
+  try {
+    const resultado = await profissionalApi('tutores')
+
+    if (!Array.isArray(resultado?.data)) {
+      throw new Error('A listagem de tutores é inválida.')
+    }
+
+    tutores.value = resultado.data
+  } catch (error) {
+    erro.value = error.message
+    tutores.value = []
+  } finally {
+    carregandoTutores.value = false
+  }
 }
+
+async function salvar() {
+  if (salvando.value) return
+
+  erro.value = ''
+
+  if (!form.nome.trim() || !form.tutor_id) {
+    erro.value = 'Preencha o nome do pet e selecione o tutor.'
+    return
+  }
+
+  salvando.value = true
+
+  try {
+    const dados = new FormData()
+
+    dados.append('nome', form.nome.trim())
+    dados.append('especie', form.especie)
+    dados.append('tutor_id', form.tutor_id)
+
+    if (form.raca.trim()) {
+      dados.append('raca', form.raca.trim())
+    }
+
+    if (form.data_nascimento) {
+      dados.append('data_nascimento', form.data_nascimento)
+    }
+
+    if (foto.value) {
+      dados.append('foto', foto.value)
+    }
+
+    await profissionalApi('pets', {
+      method: 'POST',
+      body: dados
+    })
+
+    await router.push('/pets')
+  } catch (error) {
+    erro.value = error.message
+  } finally {
+    salvando.value = false
+  }
+}
+
+onMounted(carregarTutores)
+onUnmounted(limparPreview)
 </script>
+
+<style scoped>
+.campo {
+  display: block;
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  padding: 0.75rem 1rem;
+  color: #0f172a;
+  outline: none;
+}
+
+.campo:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px #d1fae5;
+}
+</style>

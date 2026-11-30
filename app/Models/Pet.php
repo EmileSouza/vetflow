@@ -20,9 +20,17 @@ class Pet extends Model
         'foto_url',
     ];
 
-    // 👇 Isso diz ao Laravel que um Pet pertence a um Tutor
+    protected $casts = [
+        'data_nascimento' => 'date:Y-m-d',
+    ];
+
     public function tutor()
     {
         return $this->belongsTo(Tutor::class);
+    }
+
+    public function agendamentos()
+    {
+        return $this->hasMany(Agendamento::class);
     }
 }

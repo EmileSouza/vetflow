@@ -14,49 +14,39 @@ class PetTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Executado automaticamente antes de cada teste
+    private Veterinario $veterinarioTeste;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        // 1. Criar veterinário fictício
         $vet = Veterinario::create([
             'nome' => 'Dr. Carlos',
             'email' => 'carlos@vet.com',
             'password' => 'senha123',
-            'crmv' => 'CRMV-123'
+            'crmv' => 'CRMV-123',
         ]);
 
-        // NOVO: Preparar o veterinário para os testes.
-        // A aprovação simulada funciona apenas no ambiente
-        // local ou de testes, conforme o middleware.
-        $vet->status_crmv = Veterinario::CRMV_APROVADO;
-        $vet->metodo_verificacao = 'simulado';
-        $vet->ativo = true;
-        $vet->save();
+        $vet->forceFill([
+            'status_crmv' => Veterinario::CRMV_APROVADO,
+            'metodo_verificacao' => 'simulado',
+            'ativo' => true,
+            'email_verified_at' => now(),
+        ])->save();
 
-        // 2. Autenticar veterinário autorizado
+        $this->veterinarioTeste = $vet;
+
         Sanctum::actingAs($vet);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | TESTE 1 - Cadastrar pet para tutor existente
-    |--------------------------------------------------------------------------
-    */
-
     public function test_pode_criar_um_pet_para_um_tutor_existente()
     {
-        // 1. Criar tutor
-        $tutor = Tutor::create([
-            'nome' => 'Carlos Mendes',
-            'cpf' => '987.654.321-00',
-            'telefone' => '(31) 99999-9999',
-            'email' => 'carlos@email.com',
-            'endereco' => 'Av. Principal, 500'
-        ]);
+        $tutor = $this->criarTutor(
+            'Carlos Mendes',
+            '987.654.321-00',
+            'carlos@email.com'
+        );
 
-        // 2. Cadastrar pet
         $response = $this->postJson('/api/pets', [
             'nome' => 'Rex',
             'especie' => 'Cachorro',
@@ -64,60 +54,37 @@ class PetTest extends TestCase
             'tutor_id' => $tutor->id,
         ]);
 
-        // 3. Verificar se foi criado
         $response->assertStatus(201);
 
         $this->assertDatabaseHas('pets', [
             'nome' => 'Rex',
-            'tutor_id' => $tutor->id
+            'tutor_id' => $tutor->id,
         ]);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | TESTE 2 - Não permitir pet sem tutor válido
-    |--------------------------------------------------------------------------
-    */
 
     public function test_nao_deve_permitir_criar_pet_sem_tutor_valido()
     {
-        // 1. Tentar cadastrar com tutor inexistente
-        $response = $this->postJson('/api/pets', [
+        $this->postJson('/api/pets', [
             'nome' => 'Miau',
             'especie' => 'Gato',
             'tutor_id' => 999,
-        ]);
-
-        // 2. Verificar se foi recusado
-        $response->assertStatus(422);
+        ])->assertStatus(422);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | TESTE 3 - Upload válido da foto do pet
-    |--------------------------------------------------------------------------
-    */
 
     public function test_pode_fazer_upload_da_foto_do_pet_com_sucesso()
     {
-        // 1. Simular armazenamento de arquivos
         Storage::fake('public');
 
-        // 2. Criar tutor
-        $tutor = Tutor::create([
-            'nome' => 'Ana Paula',
-            'cpf' => '111.111.111-11',
-            'telefone' => '(11) 11111-1111',
-            'email' => 'ana@email.com',
-            'endereco' => 'Rua X'
-        ]);
+        $tutor = $this->criarTutor(
+            'Ana Paula',
+            '111.111.111-11',
+            'ana@email.com'
+        );
 
-        // 3. Criar imagem fictícia de 500 KB
         $file = UploadedFile::fake()
             ->image('rex.jpg')
             ->size(500);
 
-        // 4. Enviar cadastro com foto
         $response = $this->postJson('/api/pets', [
             'nome' => 'Rex',
             'especie' => 'Cachorro',
@@ -125,46 +92,33 @@ class PetTest extends TestCase
             'foto' => $file,
         ]);
 
-        // 5. Verificar resposta
         $response->assertStatus(201);
 
         $response->assertJsonStructure([
             'id',
             'nome',
-            'foto_url'
+            'foto_url',
+            'foto_publica_url',
         ]);
 
-        // 6. Verificar se a foto foi armazenada
         Storage::disk('public')->assertExists(
             'pets/' . $file->hashName()
         );
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | TESTE 4 - Bloquear upload inválido
-    |--------------------------------------------------------------------------
-    */
-
     public function test_nao_deve_permitir_upload_de_arquivo_invalido_ou_muito_pesado()
     {
-        // 1. Simular armazenamento
         Storage::fake('public');
 
-        // 2. Criar tutor
-        $tutor = Tutor::create([
-            'nome' => 'Carlos',
-            'cpf' => '222.222.222-22',
-            'telefone' => '(22) 22222-2222',
-            'email' => 'carlos@email.com',
-            'endereco' => 'Rua Y'
-        ]);
+        $tutor = $this->criarTutor(
+            'Carlos',
+            '222.222.222-22',
+            'carlos2@email.com'
+        );
 
-        // 3. Criar arquivo PDF inválido
         $file = UploadedFile::fake()
             ->create('documento.pdf', 100);
 
-        // 4. Tentar cadastrar pet com PDF
         $response = $this->postJson('/api/pets', [
             'nome' => 'Miau',
             'especie' => 'Gato',
@@ -172,9 +126,31 @@ class PetTest extends TestCase
             'foto' => $file,
         ]);
 
-        // 5. Verificar se o upload foi recusado
         $response->assertStatus(422);
 
-        $response->assertJsonValidationErrors(['foto']);
+        $response->assertJsonValidationErrors([
+            'foto',
+        ]);
+    }
+
+    private function criarTutor(
+        string $nome,
+        string $cpf,
+        string $email
+    ): Tutor {
+        $tutor = Tutor::create([
+            'nome' => $nome,
+            'cpf' => $cpf,
+            'telefone' => '(31) 99999-9999',
+            'email' => $email,
+            'endereco' => 'Rua Teste',
+        ]);
+
+        $tutor->veterinario_id =
+            $this->veterinarioTeste->id;
+
+        $tutor->save();
+
+        return $tutor;
     }
 }

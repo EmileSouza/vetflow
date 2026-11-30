@@ -1,42 +1,80 @@
 <template>
-  <aside class="flex w-64 flex-col border-r border-slate-200 bg-white">
-    <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
-      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#10B981] text-sm font-bold text-white">
-        V
+  <aside
+    class="flex min-h-screen w-[230px] shrink-0 flex-col border-r border-slate-200 bg-white"
+  >
+    <!-- Identidade do VetFlow -->
+    <div
+      class="flex min-h-[72px] items-center gap-3 border-b border-slate-200 px-4"
+    >
+      <div
+        data-cy="sidebar-logo"
+        class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl"
+      >
+        <VetFlowLogo class="h-full w-full" />
       </div>
-      <div>
-        <div class="text-lg font-bold text-slate-900">VetFlow</div>
-      </div>
+
+      <RouterLink
+        to="/dashboard"
+        class="font-bold text-slate-900 hover:text-emerald-700"
+      >
+        VetFlow
+      </RouterLink>
     </div>
 
-    <nav class="flex-1 space-y-1 px-3 py-4">
-      <router-link
+    <!-- Navegação -->
+    <nav
+      class="flex-1 space-y-1 px-3 py-5"
+      aria-label="Menu profissional"
+    >
+      <RouterLink
         v-for="item in menu"
-        :key="item.name"
+        :key="item.to"
         :to="item.to"
-        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-        active-class="bg-slate-100 text-slate-900"
+        :class="[
+          'flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition',
+          ativo(item)
+            ? 'bg-slate-100 font-semibold text-slate-900'
+            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+        ]"
       >
-        <span>{{ item.icon }}</span>
+        <span
+          class="w-5 text-center"
+          aria-hidden="true"
+        >
+          {{ item.icone }}
+        </span>
+
         <span>{{ item.label }}</span>
-      </router-link>
+      </RouterLink>
     </nav>
 
-    <div class="border-t border-slate-200 p-4">
-      <div class="flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700">
-          {{ initials }}
+    <!-- Área da conta -->
+    <div class="border-t border-slate-200 p-3">
+      <RouterLink
+        to="/meu-perfil"
+        class="mb-3 flex items-center gap-3 rounded-lg p-2 hover:bg-slate-50"
+      >
+        <div
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700"
+          aria-hidden="true"
+        >
+          {{ iniciais }}
         </div>
+
         <div class="min-w-0 flex-1">
-          <div class="truncate text-sm font-semibold text-slate-900">{{ user.name }}</div>
-          <div class="truncate text-xs text-slate-500">{{ user.role }}</div>
+          <p class="truncate text-sm font-semibold text-slate-900">
+            {{ primeiroNome }}
+          </p>
+          <p class="text-xs text-slate-500">
+            Meu perfil
+          </p>
         </div>
-      </div>
+      </RouterLink>
 
       <button
         type="button"
-        @click="logout"
-        class="mt-4 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        class="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        @click="sair"
       >
         Sair
       </button>
@@ -46,33 +84,77 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '../../stores/auth'
+import { useRoute, useRouter } from 'vue-router'
 
-const router = useRouter()
+import { useAuthStore } from '../../stores/auth'
+import VetFlowLogo from '../common/VetFlowLogo.vue'
+
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const menu = [
-  { name: 'Dashboard', label: 'Dashboard', icon: '🏠', to: '/dashboard' },
-  { name: 'Tutores', label: 'Tutores', icon: '👥', to: '/tutores' },
-  { name: 'Pets', label: 'Pets', icon: '🐾', to: '/pets' },
-  { name: 'Agenda', label: 'Agenda', icon: '📅', to: '/agenda' },
-  { name: 'Prontuarios', label: 'Prontuários', icon: '📋', to: '/prontuarios' }
+  {
+    label: 'Dashboard',
+    icone: '🏠',
+    to: '/dashboard'
+  },
+  {
+    label: 'Tutores',
+    icone: '👥',
+    to: '/tutores'
+  },
+  {
+    label: 'Pets',
+    icone: '🐾',
+    to: '/pets'
+  },
+  {
+    label: 'Agenda',
+    icone: '🗓️',
+    to: '/agenda'
+  },
+  {
+    label: 'Prontuários',
+    icone: '📋',
+    to: '/prontuarios'
+  },
+  {
+    label: 'Meu Perfil',
+    icone: '👤',
+    to: '/meu-perfil'
+  }
 ]
 
-const user = computed(() => auth.user)
+const nomeCompleto = computed(() =>
+  String(auth.user?.nome || '').trim()
+)
 
-const initials = computed(() => {
-  const name = user.value?.name || 'Dr.'
-  return name
-    .split(' ')
+const primeiroNome = computed(() =>
+  nomeCompleto.value.split(/\s+/)[0] || 'Profissional'
+)
+
+const iniciais = computed(() =>
+  nomeCompleto.value
+    .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('')
-})
+    .map((parte) => parte[0].toUpperCase())
+    .join('') || 'V'
+)
 
-const logout = () => {
+function ativo(item) {
+  if (item.to === '/dashboard') {
+    return route.path === '/dashboard'
+  }
+
+  return route.path === item.to ||
+    route.path.startsWith(`${item.to}/`)
+}
+
+async function sair() {
   auth.logout()
-  router.push('/login')
+
+  await router.push('/login')
 }
 </script>
