@@ -1,137 +1,135 @@
+
 <template>
   <div class="flex min-h-screen bg-[#F9FAFB]">
     <AppSidebar />
 
-    <main class="flex-1">
+    <main class="min-w-0 flex-1">
       <AppHeader title="Novo agendamento" />
 
       <div class="p-6">
         <div class="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <form @submit.prevent="saveAppointment" class="space-y-6" novalidate>
+          <h2 class="mb-2 text-xl font-semibold">
+            Agendar atendimento
+          </h2>
+
+          <p class="mb-6 text-sm text-slate-500">
+            Selecione um animal cadastrado na sua conta.
+          </p>
+
+          <div
+            v-if="erro"
+            role="alert"
+            class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            {{ erro }}
+          </div>
+
+          <p v-if="carregando" class="mb-5 text-sm text-slate-500">
+            Carregando pets...
+          </p>
+
+          <div
+            v-if="!carregando && !pets.length"
+            class="mb-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            Nenhum pet cadastrado. Você precisa cadastrar um
+            tutor e um pet antes de agendar.
+
+            <RouterLink to="/pets/novo" class="font-bold underline">
+              Cadastrar pet
+            </RouterLink>
+          </div>
+
+          <form class="space-y-5" @submit.prevent="salvar">
             <div class="grid gap-5 md:grid-cols-2">
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Pet *
-                </label>
-                <select
-                  v-model="form.pet"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                >
+              <label class="text-sm font-medium">
+                Pet *
+                <select v-model="form.pet_id" required class="campo mt-2">
                   <option value="">Selecione o pet</option>
-                  <option value="Mel">Mel</option>
-                  <option value="Nina">Nina</option>
-                  <option value="Thor">Thor</option>
-                  <option value="Luna">Luna</option>
+                  <option
+                    v-for="pet in pets"
+                    :key="pet.id"
+                    :value="String(pet.id)"
+                  >
+                    {{ pet.nome }} — {{ pet.tutor?.nome || 'Sem tutor' }}
+                  </option>
                 </select>
-              </div>
+              </label>
 
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Tutor *
-                </label>
-                <select
-                  v-model="form.owner"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                >
-                  <option value="">Selecione o tutor</option>
-                  <option value="Maria Silva">Maria Silva</option>
-                  <option value="João Santos">João Santos</option>
-                  <option value="Ana Oliveira">Ana Oliveira</option>
-                  <option value="Carlos Mendes">Carlos Mendes</option>
-                </select>
-              </div>
-
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Data *
-                </label>
+              <label class="text-sm font-medium">
+                Tutor
                 <input
-                  v-model="form.date"
+                  :value="petSelecionado?.tutor?.nome || ''"
+                  readonly
+                  class="campo mt-2"
+                  placeholder="Selecione primeiro um pet"
+                />
+              </label>
+
+              <label class="text-sm font-medium">
+                Data *
+                <input
+                  v-model="form.data"
                   type="date"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+                  required
+                  class="campo mt-2"
                 />
-              </div>
+              </label>
 
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Hora *
-                </label>
+              <label class="text-sm font-medium">
+                Hora *
                 <input
-                  v-model="form.time"
+                  v-model="form.hora"
                   type="time"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+                  required
+                  class="campo mt-2"
                 />
-              </div>
+              </label>
 
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Tipo
-                </label>
-                <select
-                  v-model="form.type"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                >
+              <label class="text-sm font-medium">
+                Tipo de atendimento
+                <select v-model="form.tipo" class="campo mt-2">
                   <option value="Consulta">Consulta</option>
                   <option value="Retorno">Retorno</option>
                   <option value="Vacinação">Vacinação</option>
                   <option value="Exame">Exame</option>
                 </select>
-              </div>
+              </label>
 
-              <div>
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Status
-                </label>
-                <select
-                  v-model="form.status"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                >
-                  <option value="Agendado">Agendado</option>
-                  <option value="Confirmado">Confirmado</option>
-                  <option value="Em andamento">Em andamento</option>
-                  <option value="Concluído">Concluído</option>
+              <label class="text-sm font-medium">
+                Status
+                <select v-model="form.status" class="campo mt-2">
+                  <option value="pendente">Pendente</option>
+                  <option value="confirmado">Confirmado</option>
                 </select>
-              </div>
+              </label>
 
-              <div class="md:col-span-2">
-                <label class="mb-2 block text-sm font-medium text-slate-700">
-                  Observação
-                </label>
+              <label class="text-sm font-medium md:col-span-2">
+                Observação
                 <textarea
-                  v-model="form.note"
+                  v-model.trim="form.observacao"
+                  maxlength="2000"
                   rows="4"
-                  class="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-800 placeholder:text-slate-400 focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
-                  placeholder="Descreva a necessidade do atendimento"
+                  class="campo mt-2"
+                  placeholder="Descreva o motivo do agendamento."
                 />
-              </div>
+              </label>
             </div>
 
-            <div
-              v-if="status.message"
-              :class="
-                status.type === 'success'
-                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border border-red-200 bg-red-50 text-red-700'
-              "
-              class="rounded-lg p-3 text-sm"
-            >
-              {{ status.message }}
-            </div>
-
-            <div class="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                @click="goBack"
-                class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+              <RouterLink
+                to="/agenda"
+                class="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold"
               >
                 Cancelar
-              </button>
+              </RouterLink>
 
               <button
                 type="submit"
-                class="rounded-lg bg-[#10B981] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#059669]"
+                :disabled="salvando || carregando || !pets.length"
+                class="rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
               >
-                Salvar agendamento
+                {{ salvando ? 'Salvando...' : 'Salvar agendamento' }}
               </button>
             </div>
           </form>
@@ -142,66 +140,116 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { appointmentService } from '../../services/appointmentService'
+
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
+import { profissionalApi } from '../../services/profissionalApi'
 
 const router = useRouter()
 
+const pets = ref([])
+const carregando = ref(true)
+const salvando = ref(false)
+const erro = ref('')
+
 const form = reactive({
-  pet: '',
-  owner: '',
-  date: '',
-  time: '',
-  type: 'Consulta',
-  status: 'Agendado',
-  note: ''
+  pet_id: '',
+  data: '',
+  hora: '',
+  tipo: 'Consulta',
+  status: 'pendente',
+  observacao: ''
 })
 
-const status = ref({
-  type: '',
-  message: ''
-})
+const petSelecionado = computed(() =>
+  pets.value.find(
+    (pet) => String(pet.id) === form.pet_id
+  )
+)
 
-const saveAppointment = async () => {
-  if (!form.pet || !form.owner || !form.date || !form.time) {
-    status.value = {
-      type: 'error',
-      message: 'Pet, tutor, data e hora são obrigatórios.'
+async function carregarPets() {
+  carregando.value = true
+  erro.value = ''
+
+  try {
+    const resultado = await profissionalApi('pets')
+
+    if (!Array.isArray(resultado?.data)) {
+      throw new Error('A API retornou uma listagem inválida.')
     }
+
+    pets.value = resultado.data
+  } catch (error) {
+    pets.value = []
+    erro.value = error.message
+  } finally {
+    carregando.value = false
+  }
+}
+
+async function salvar() {
+  if (salvando.value) return
+
+  erro.value = ''
+
+  if (!form.pet_id || !form.data || !form.hora) {
+    erro.value = 'Preencha o pet, a data e o horário.'
     return
   }
 
+  const dataHora = `${form.data}T${form.hora}:00`
+
+  if (Number.isNaN(new Date(dataHora).getTime())) {
+    erro.value = 'Informe uma data e um horário válidos.'
+    return
+  }
+
+  if (new Date(dataHora).getTime() <= Date.now()) {
+    erro.value = 'Escolha um horário futuro.'
+    return
+  }
+
+  salvando.value = true
+
   try {
-    await appointmentService.create({
-      pet: form.pet,
-      owner: form.owner,
-      date: form.date,
-      time: form.time,
-      type: form.type,
-      status: form.status,
-      note: form.note
+    await profissionalApi('agendamentos', {
+      method: 'POST',
+      body: {
+        pet_id: Number(form.pet_id),
+        data_hora: dataHora,
+        status: form.status,
+        tipo: form.tipo,
+        observacao: form.observacao.trim() || null
+      }
     })
 
-    status.value = {
-      type: 'success',
-      message: 'Agendamento salvo com sucesso.'
-    }
-
-    setTimeout(() => {
-      router.push('/agenda')
-    }, 600)
+    // Só abre a Agenda depois que a API
+    // confirma que o registro foi criado.
+    await router.push('/agenda')
   } catch (error) {
-    status.value = {
-      type: 'error',
-      message: error.response?.data?.message || 'Não foi possível salvar o agendamento.'
-    }
+    erro.value = error.message
+  } finally {
+    salvando.value = false
   }
 }
 
-const goBack = () => {
-  router.back()
-}
+onMounted(carregarPets)
 </script>
+
+<style scoped>
+.campo {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  outline: none;
+}
+
+.campo:focus {
+  border-color: #10b981;
+}
+</style>

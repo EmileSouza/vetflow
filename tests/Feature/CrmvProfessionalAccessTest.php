@@ -10,7 +10,12 @@ class CrmvProfessionalAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    // TESTE 1 - Pendente não acessa recursos profissionais
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 1 - CRMV pendente não acessa
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_pendente_nao_acessa_recursos_profissionais(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -31,7 +36,12 @@ class CrmvProfessionalAccessTest extends TestCase
         )->assertForbidden();
     }
 
-    // TESTE 2 - CRMV rejeitado não acessa
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 2 - CRMV rejeitado não acessa
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_rejeitado_nao_acessa_recursos_profissionais(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -47,7 +57,12 @@ class CrmvProfessionalAccessTest extends TestCase
             ->assertForbidden();
     }
 
-    // TESTE 3 - Veterinário inativo não acessa
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 3 - Conta inativa não acessa
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_inativo_nao_acessa_recursos_profissionais(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -66,7 +81,12 @@ class CrmvProfessionalAccessTest extends TestCase
             ->assertForbidden();
     }
 
-    // TESTE 4 - Aprovado manualmente pode acessar
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 4 - CRMV aprovado manualmente pode acessar
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_aprovado_manualmente_pode_acessar(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -85,7 +105,12 @@ class CrmvProfessionalAccessTest extends TestCase
             ->assertOk();
     }
 
-    // TESTE 5 - Simulação permitida em ambiente de testes
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 5 - Simulação permitida em ambiente testing
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_simulado_pode_acessar_em_testing(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -104,7 +129,12 @@ class CrmvProfessionalAccessTest extends TestCase
             ->assertOk();
     }
 
-    // TESTE 6 - Simulado não pode atuar em produção
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 6 - CRMV simulado não atua em produção
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_simulado_nao_pode_atuar_em_producao(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -123,7 +153,7 @@ class CrmvProfessionalAccessTest extends TestCase
 
         try {
             // Apenas simula o ambiente.
-            // O banco continua sendo vetflow_testing.
+            // O banco continua sendo o banco de testes.
             app()->instance('env', 'production');
 
             $this->getJson('/api/tutores')
@@ -133,7 +163,12 @@ class CrmvProfessionalAccessTest extends TestCase
         }
     }
 
-    // TESTE 7 - Pendente ainda pode fazer login
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 7 - Pendente ainda pode fazer login
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_pendente_pode_fazer_login(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -151,7 +186,12 @@ class CrmvProfessionalAccessTest extends TestCase
         ]);
     }
 
-    // TESTE 8 - Pendente pode encerrar a sessão
+    /*
+    |--------------------------------------------------------------------------
+    | TESTE 8 - Pendente pode encerrar a sessão
+    |--------------------------------------------------------------------------
+    */
+
     public function test_veterinario_pendente_pode_fazer_logout(): void
     {
         $veterinario = $this->criarVeterinario();
@@ -162,10 +202,20 @@ class CrmvProfessionalAccessTest extends TestCase
             ->assertOk();
     }
 
-    // Cria um veterinário fictício no banco de testes.
+    /*
+    |--------------------------------------------------------------------------
+    | Preparação dos veterinários de teste
+    |--------------------------------------------------------------------------
+    |
+    | Este arquivo testa as regras de CRMV.
+    | Por isso, os veterinários criados aqui
+    | já possuem e-mail confirmado.
+    |
+    */
+
     private function criarVeterinario(): Veterinario
     {
-        return Veterinario::create([
+        $veterinario = Veterinario::create([
             'nome' => 'Veterinario Teste Acesso',
             'email' => 'vet.acesso@example.test',
             'password' => 'SenhaForte123!',
@@ -173,9 +223,22 @@ class CrmvProfessionalAccessTest extends TestCase
             'cidade' => 'Ibirite',
             'uf' => 'MG',
         ]);
+
+        // NOVO: Isola os testes de CRMV da
+        // verificação de e-mail, já coberta
+        // por outro arquivo de testes.
+        $veterinario->email_verified_at = now();
+        $veterinario->save();
+
+        return $veterinario;
     }
 
-    // Gera um token real para testar o Sanctum.
+    /*
+    |--------------------------------------------------------------------------
+    | Autenticação com token real do Sanctum
+    |--------------------------------------------------------------------------
+    */
+
     private function autenticarVeterinario(
         Veterinario $veterinario
     ): void {

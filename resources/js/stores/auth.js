@@ -1,32 +1,83 @@
 import { defineStore } from 'pinia'
 
+const TOKEN_KEY = 'vetflow_token'
+const USER_KEY = 'vetflow_user'
+
 const defaultUser = {
   nome: 'Dr. VetFlow',
   role: 'Veterinário'
 }
 
+function lerUsuarioDaSessao() {
+  try {
+    const armazenado = sessionStorage.getItem(USER_KEY)
+
+    if (!armazenado) {
+      return { ...defaultUser }
+    }
+
+    const usuario = JSON.parse(armazenado)
+
+    if (!usuario || typeof usuario !== 'object') {
+      return { ...defaultUser }
+    }
+
+    return usuario
+  } catch {
+    return { ...defaultUser }
+  }
+}
+
+function lerTokenDaSessao() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    user: JSON.parse(localStorage.getItem('vetflow_user') || 'null') || defaultUser,
-    token: localStorage.getItem('vetflow_token') || ''
+    user: lerUsuarioDaSessao(),
+    token: lerTokenDaSessao()
   }),
+
   getters: {
-    isLoggedIn: (state) => !!state.token
+    isLoggedIn: (state) => Boolean(state.token)
   },
+
   actions: {
     login(token, user = defaultUser) {
       this.token = token
       this.user = user
 
-      localStorage.setItem('vetflow_token', token)
-      localStorage.setItem('vetflow_user', JSON.stringify(user))
+      // A autenticação profissional agora é
+      // independente para cada aba.
+      sessionStorage.setItem(TOKEN_KEY, token)
+
+      sessionStorage.setItem(
+        USER_KEY,
+        JSON.stringify(user)
+      )
+
+      // Limpa dados da implementação antiga.
+      // Não utilizamos mais localStorage
+      // para autenticação profissional.
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
     },
+
     logout() {
       this.token = ''
-      this.user = defaultUser
+      this.user = { ...defaultUser }
 
-      localStorage.removeItem('vetflow_token')
-      localStorage.removeItem('vetflow_user')
+      // Encerra somente a sessão desta aba.
+      sessionStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(USER_KEY)
+
+      // Também remove credenciais legadas.
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(USER_KEY)
     }
   }
 })

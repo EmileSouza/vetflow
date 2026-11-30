@@ -13,9 +13,11 @@ class Agendamento extends Model
 
     protected $fillable = [
         'data_hora',
-        'veterinario_id', // <-- Mudou aqui
+        'veterinario_id',
         'status',
         'pet_id',
+        'tipo',
+        'observacao',
     ];
 
     protected $casts = [
@@ -27,7 +29,6 @@ class Agendamento extends Model
         return $this->belongsTo(Pet::class);
     }
 
-    // 👇 ADICIONE ESTE RELACIONAMENTO 👇
     public function veterinario()
     {
         return $this->belongsTo(Veterinario::class);

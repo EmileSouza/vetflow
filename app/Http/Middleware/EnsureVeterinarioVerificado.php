@@ -11,7 +11,14 @@ class EnsureVeterinarioVerificado
 {
     /**
      * Verifica se o veterinário está autorizado
-     * a utilizar as funcionalidades profissionais.
+     * a utilizar os recursos profissionais.
+     *
+     * Requisitos:
+     * 1. Usuário autenticado como veterinário.
+     * 2. Conta ativa.
+     * 3. E-mail confirmado.
+     * 4. CRMV aprovado.
+     * 5. Método de verificação permitido.
      */
     public function handle(
         Request $request,
@@ -28,6 +35,9 @@ class EnsureVeterinarioVerificado
             ], 403);
         }
 
+        // Consulta a situação atual no banco de dados.
+        $veterinario->refresh();
+
         // 3. Confirma que a conta está ativa.
         if (! $veterinario->ativo) {
             return response()->json([
@@ -35,7 +45,16 @@ class EnsureVeterinarioVerificado
             ], 403);
         }
 
-        // 4. Confirma que o CRMV está aprovado.
+        // 4. NOVO: exige confirmação de e-mail.
+        if ($veterinario->email_verified_at === null) {
+            return response()->json([
+                'message' =>
+                    'Confirme seu e-mail para acessar as funcionalidades profissionais.',
+                'code' => 'EMAIL_NAO_VERIFICADO',
+            ], 403);
+        }
+
+        // 5. Confirma que o CRMV está aprovado.
         if (
             $veterinario->status_crmv !==
             Veterinario::CRMV_APROVADO
@@ -46,15 +65,15 @@ class EnsureVeterinarioVerificado
             ], 403);
         }
 
-        // 5. Permite CRMV aprovado manualmente.
+        // 6. Permite CRMV aprovado manualmente.
         if (
             $veterinario->metodo_verificacao === 'manual'
         ) {
             return $next($request);
         }
 
-        // 6. Permite CRMV simulado somente em
-        // ambiente local ou de testes.
+        // 7. Permite CRMV simulado somente
+        // em ambiente local ou de testes.
         if (
             $veterinario->metodo_verificacao === 'simulado' &&
             app()->environment('local', 'testing')
@@ -62,7 +81,8 @@ class EnsureVeterinarioVerificado
             return $next($request);
         }
 
-        // 7. Bloqueia qualquer outro caso.
+        // 8. Bloqueia qualquer outro método
+        // de verificação não permitido.
         return response()->json([
             'message' =>
                 'A verificação do CRMV não permite acesso profissional neste ambiente.',

@@ -11,7 +11,12 @@ class TutorTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Executado automaticamente antes de cada teste
+    /*
+    |--------------------------------------------------------------------------
+    | Preparação executada antes de cada teste
+    |--------------------------------------------------------------------------
+    */
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,17 +26,21 @@ class TutorTest extends TestCase
             'nome' => 'Dr. Carlos',
             'email' => 'carlos@vet.com',
             'password' => 'senha123',
-            'crmv' => 'CRMV-123'
+            'crmv' => 'CRMV-123',
         ]);
 
-        // NOVO: Preparar veterinário autorizado
+        // 2. Preparar veterinário autorizado
         // para executar os testes de tutores.
         $vet->status_crmv = Veterinario::CRMV_APROVADO;
         $vet->metodo_verificacao = 'simulado';
         $vet->ativo = true;
+
+        // NOVO: E-mail confirmado no banco de testes.
+        $vet->email_verified_at = now();
+
         $vet->save();
 
-        // 2. Autenticar veterinário autorizado
+        // 3. Autenticar veterinário autorizado
         Sanctum::actingAs($vet);
     }
 
@@ -49,7 +58,7 @@ class TutorTest extends TestCase
             'cpf' => '123.456.789-00',
             'telefone' => '(11) 99999-9999',
             'email' => 'maria@email.com',
-            'endereco' => 'Rua das Flores, 123'
+            'endereco' => 'Rua das Flores, 123',
         ]);
 
         // 2. Verificar se foi criado
@@ -70,7 +79,7 @@ class TutorTest extends TestCase
             'cpf' => '111.222.333-44',
             'telefone' => '(11) 88888-8888',
             'email' => 'joao@email.com',
-            'endereco' => 'Rua A, 100'
+            'endereco' => 'Rua A, 100',
         ]);
 
         // Confirmar primeiro cadastro
@@ -82,7 +91,7 @@ class TutorTest extends TestCase
             'cpf' => '111.222.333-44',
             'telefone' => '(21) 99999-9999',
             'email' => 'maria@email.com',
-            'endereco' => 'Rua B, 200'
+            'endereco' => 'Rua B, 200',
         ]);
 
         // 3. Verificar se o sistema recusou
