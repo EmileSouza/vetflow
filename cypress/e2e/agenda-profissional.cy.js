@@ -74,7 +74,6 @@ describe('VetFlow - Agenda profissional', () => {
     cy.contains('09:30').should('be.visible')
     cy.contains('Vacinação').should('be.visible')
 
-    // Os dados fictícios antigos não podem aparecer.
     cy.contains('Mel').should('not.exist')
     cy.contains('Nina').should('not.exist')
     cy.contains('Thor').should('not.exist')
@@ -134,5 +133,39 @@ describe('VetFlow - Agenda profissional', () => {
 
     cy.get('[data-cy="agenda-item"]')
       .should('not.exist')
+  })
+
+  // AGENDA-004
+  it('encerra a sessão quando o token expira', () => {
+    // Simula a API recusando o token.
+    cy.intercept('GET', '**/api/agendamentos', {
+      statusCode: 401,
+      body: {
+        message: 'Unauthenticated.'
+      }
+    }).as('sessaoExpirada')
+
+    // Abre a agenda com uma sessão fictícia.
+    abrirAgenda()
+
+    // Confirma que a API retornou 401.
+    cy.wait('@sessaoExpirada')
+      .its('response.statusCode')
+      .should('eq', 401)
+
+    // O usuário deve voltar à tela de login.
+    cy.location('pathname')
+      .should('eq', '/login')
+
+    // O token e os dados antigos devem ser removidos.
+    cy.window().should((window) => {
+      expect(
+        window.sessionStorage.getItem('vetflow_token')
+      ).to.be.null
+
+      expect(
+        window.sessionStorage.getItem('vetflow_user')
+      ).to.be.null
+    })
   })
 })
