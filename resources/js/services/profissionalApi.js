@@ -7,7 +7,9 @@ export async function profissionalApi(
   const auth = useAuthStore()
 
   if (!auth.token) {
-    throw new Error('Sua sessão expirou. Entre novamente.')
+    throw new Error(
+      'Sua sessão expirou. Entre novamente.'
+    )
   }
 
   const headers = {
@@ -34,11 +36,32 @@ export async function profissionalApi(
     }
   )
 
+  // Token invalido, expirado ou revogado.
+  if (resposta.status === 401) {
+    auth.logout()
+
+    const erro = new Error(
+      'Sua sessão expirou. Faça login novamente.'
+    )
+
+    erro.status = 401
+
+    // Redireciona somente depois de limpar
+    // as credenciais armazenadas.
+    if (window.location.pathname !== '/login') {
+      window.location.replace('/login')
+    }
+
+    throw erro
+  }
+
   if (resposta.status === 204) {
     return null
   }
 
-  const resultado = await resposta.json().catch(() => null)
+  const resultado = await resposta
+    .json()
+    .catch(() => null)
 
   if (!resposta.ok) {
     const mensagemValidacao = resultado?.errors
@@ -50,15 +73,13 @@ export async function profissionalApi(
       resultado?.message ||
       'Não foi possível concluir a operação.'
 
-    if (resposta.status === 401) {
-      mensagem = 'Sua sessão expirou. Faça login novamente.'
-    }
-
     if (resposta.status >= 500) {
-      mensagem = 'O servidor apresentou um problema. Tente novamente.'
+      mensagem =
+        'O servidor apresentou um problema. Tente novamente.'
     }
 
     const erro = new Error(mensagem)
+
     erro.status = resposta.status
     erro.errors = resultado?.errors || {}
 
