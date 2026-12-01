@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
         $request->validate([
             'email' => 'required|email',
@@ -33,18 +33,21 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $token = $veterinario
-            ->createToken('vetflow-token')
-            ->plainTextToken;
+        // Token válido por 8 horas.
+        $token = $veterinario->createToken(
+            'vetflow-token',
+            ['*'],
+            now()->addHours(8)
+        )->plainTextToken;
 
         return response()->json([
             'message' => 'Login realizado com sucesso!',
             'token' => $token,
-            'veterinario' => $veterinario,
-        ]);
+            'veterinario' => $this->dadosDaSessao($veterinario),
+        ])->header('Cache-Control', 'no-store');
     }
 
-    public function register(Request $request)
+    public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'nome' => 'required|string|max:255',
@@ -57,17 +60,21 @@ class AuthController extends Controller
             'uf' => 'required|string|size:2',
         ]);
 
+        // O Model Veterinario possui cast 'hashed'
+        // para proteger a senha no banco.
         $veterinario = Veterinario::create($validated);
 
-        $token = $veterinario
-            ->createToken('vetflow-token')
-            ->plainTextToken;
+        $token = $veterinario->createToken(
+            'vetflow-token',
+            ['*'],
+            now()->addHours(8)
+        )->plainTextToken;
 
         return response()->json([
             'message' => 'Cadastro realizado com sucesso!',
             'token' => $token,
-            'veterinario' => $veterinario,
-        ], 201);
+            'veterinario' => $this->dadosDaSessao($veterinario),
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     public function me(Request $request): JsonResponse
@@ -80,38 +87,17 @@ class AuthController extends Controller
             ], 403);
         }
 
-        // Sempre consultar os dados atuais do banco.
+        // Sempre obter o estado atual do banco.
         $veterinario->refresh();
 
         return response()->json([
-            'veterinario' => [
-                'id' => $veterinario->id,
-                'nome' => $veterinario->nome,
-                'email' => $veterinario->email,
-                'crmv' => $veterinario->crmv,
-                'crmv_uf' => $veterinario->crmv_uf,
-                'cidade' => $veterinario->cidade,
-                'uf' => $veterinario->uf,
-
-                'email_verified_at' =>
-                    $veterinario->email_verified_at,
-
-                'status_crmv' =>
-                    $veterinario->status_crmv,
-
-                'ativo' => (bool) $veterinario->ativo,
-
-                'motivo_rejeicao_crmv' =>
-                    $veterinario->status_crmv ===
-                    Veterinario::CRMV_REJEITADO
-                        ? $veterinario->motivo_rejeicao_crmv
-                        : null,
-            ],
-        ]);
+            'veterinario' => $this->dadosDaSessao($veterinario),
+        ])->header('Cache-Control', 'no-store');
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
+        // Revoga o token utilizado nesta sessão.
         $request->user()
             ->currentAccessToken()
             ->delete();
@@ -119,5 +105,34 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Deslogado com sucesso!',
         ]);
+    }
+
+    /**
+     * Retorna somente dados necessários
+     * para a área profissional.
+     */
+    private function dadosDaSessao(
+        Veterinario $veterinario
+    ): array {
+        return [
+            'id' => $veterinario->id,
+            'nome' => $veterinario->nome,
+            'email' => $veterinario->email,
+            'crmv' => $veterinario->crmv,
+            'crmv_uf' => $veterinario->crmv_uf,
+            'telefone' => $veterinario->telefone,
+            'especialidade' => $veterinario->especialidade,
+            'cidade' => $veterinario->cidade,
+            'uf' => $veterinario->uf,
+            'email_verified_at' => $veterinario->email_verified_at,
+            'status_crmv' => $veterinario->status_crmv,
+            'ativo' => (bool) $veterinario->ativo,
+
+            'motivo_rejeicao_crmv' =>
+                $veterinario->status_crmv ===
+                Veterinario::CRMV_REJEITADO
+                    ? $veterinario->motivo_rejeicao_crmv
+                    : null,
+        ];
     }
 }
