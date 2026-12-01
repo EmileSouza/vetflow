@@ -101,10 +101,11 @@ Route::middleware('auth:sanctum')->group(function () {
             [DashboardProfissionalController::class, 'index']
         );
 
-        Route::apiResource(
-            'veterinarios',
-            VeterinarioController::class
-        );
+        Route::get(
+         '/veterinarios',
+         [VeterinarioController::class, 'index']
+        )->name('veterinarios.index');
+
 
         Route::apiResource(
             'tutores',
