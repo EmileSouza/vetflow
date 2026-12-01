@@ -146,6 +146,39 @@ class ProntuarioProfissionalTest extends TestCase
             ]);
     }
 
+    public function test_pet_com_prontuario_nao_pode_ser_excluido(): void
+    {
+    $lucas = $this->criarVeterinario(11);
+    $pet = $this->criarPet($lucas, 11);
+
+    Sanctum::actingAs($lucas);
+
+    // Registrar um atendimento clinico real.
+    $resposta = $this->postJson('/api/prontuarios', [
+        'pet_id' => $pet->id,
+        'motivo' => 'Consulta de rotina',
+    ]);
+
+    $resposta->assertCreated();
+
+    $prontuarioId = $resposta->json('id');
+
+    // Tentar excluir o pet com historico clinico.
+    $this->deleteJson("/api/pets/{$pet->id}")
+        ->assertStatus(409)
+        ->assertJsonStructure(['message']);
+
+    // Garantir que nada foi perdido.
+    $this->assertDatabaseHas('pets', [
+        'id' => $pet->id,
+    ]);
+
+    $this->assertDatabaseHas('prontuarios', [
+        'id' => $prontuarioId,
+        'pet_id' => $pet->id,
+    ]);
+   }
+
     private function criarVeterinario(int $numero): Veterinario
     {
         $vet = Veterinario::create([

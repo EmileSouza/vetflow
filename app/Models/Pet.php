@@ -33,4 +33,10 @@ class Pet extends Model
     {
         return $this->hasMany(Agendamento::class);
     }
+
+    // Relacionamento com os historicos clinicos.
+    public function prontuarios()
+    {
+        return $this->hasMany(Prontuario::class);
+    }
 }

@@ -117,8 +117,8 @@ class PetController extends Controller
     {
         $pet = $this->petDoVeterinario($request, $id);
 
-        // Não excluir históricos de atendimentos
-        // em cascata acidentalmente.
+        // SEGURANÇA 1:
+        // Não excluir pets com agendamentos.
         if ($pet->agendamentos()->exists()) {
             return response()->json([
                 'message' =>
@@ -126,6 +126,18 @@ class PetController extends Controller
             ], 409);
         }
 
+        // SEGURANÇA 2:
+        // Não excluir pets com histórico clínico.
+        // Protege os prontuários do animal.
+        if ($pet->prontuarios()->exists()) {
+            return response()->json([
+                'message' =>
+                    'Este pet possui prontuários clínicos e não pode ser excluído.',
+            ], 409);
+        }
+
+        // A exclusão só é permitida quando
+        // não existem registros associados.
         $foto = $pet->foto_url;
 
         $pet->delete();
