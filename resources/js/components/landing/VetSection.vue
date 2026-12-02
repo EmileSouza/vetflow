@@ -1,55 +1,62 @@
 <script setup>
 import UsersIcon from '../icons/UsersIcon.vue'
 </script>
+
 <template>
-<!-- ÁREA PARA VETERINÁRIOS -->
-<section id="veterinarios" class="vet-section">
-  <div class="vet-box">
+  <section id="veterinarios" class="vet-section">
+    <div class="vet-box">
 
-    <div class="vet-info">
+      <div class="vet-info">
 
-      <div class="vet-icon">
-        <UsersIcon :size="29" />
+        <div class="vet-icon">
+          <UsersIcon :size="29" />
+        </div>
+
+        <div class="vet-text">
+          <h2>É veterinário?</h2>
+
+          <p>
+            Faça parte do VetFlow e gerencie seus horários,
+            atendimentos e pacientes em um só lugar.
+          </p>
+        </div>
+
       </div>
 
-      <div>
-        <h2>É veterinário?</h2>
+      <div class="vet-actions">
 
-        <p>
-          Faça parte do VetFlow e gerencie seus horários,
-          atendimentos e pacientes em um só lugar.
-        </p>
+        <router-link
+          to="/cadastro"
+          class="vet-register-button"
+        >
+          Cadastrar-se
+        </router-link>
+
+        <router-link
+          to="/login"
+          class="vet-login-link"
+        >
+          Já tenho uma conta
+        </router-link>
+
       </div>
 
     </div>
-
-    <div class="vet-actions">
-
-      <router-link to="/cadastro" class="vet-register-button">
-        Cadastrar-se
-      </router-link>
-
-      <router-link to="/login" class="vet-login-link">
-        Já tenho uma conta
-      </router-link>
-
-    </div>
-
-  </div>
-</section>
+  </section>
 </template>
-<style scoped>
-/* ÁREA PARA VETERINÁRIOS */
 
+<style scoped>
 .vet-section {
   padding: 0 24px 30px;
   background: #ffffff;
 }
 
 .vet-box {
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   padding: 28px 45px;
+  box-sizing: border-box;
 
   display: flex;
   align-items: center;
@@ -70,6 +77,11 @@ import UsersIcon from '../icons/UsersIcon.vue'
   display: flex;
   align-items: center;
   gap: 22px;
+  min-width: 0;
+}
+
+.vet-text {
+  min-width: 0;
 }
 
 .vet-icon {
@@ -116,6 +128,7 @@ import UsersIcon from '../icons/UsersIcon.vue'
 .vet-register-button {
   width: 100%;
   padding: 13px 25px;
+  box-sizing: border-box;
 
   background: #009b72;
   border: 1px solid #009b72;
@@ -138,9 +151,74 @@ import UsersIcon from '../icons/UsersIcon.vue'
   color: #58718b;
   font-size: 12px;
   text-decoration: underline;
+  text-align: center;
 }
 
 .vet-login-link:hover {
   color: #009b72;
+}
+
+/* TABLETS E CELULARES */
+@media (max-width: 900px) {
+  .vet-box {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 26px 24px;
+    gap: 24px;
+  }
+
+  .vet-info {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .vet-actions {
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+  }
+
+  .vet-register-button {
+    width: 100%;
+  }
+
+  .vet-login-link {
+    align-self: center;
+  }
+}
+
+/* CELULARES */
+@media (max-width: 600px) {
+  .vet-section {
+    padding: 0 16px 32px;
+  }
+
+  .vet-box {
+    padding: 24px 18px;
+    gap: 22px;
+  }
+
+  .vet-info {
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .vet-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .vet-info h2 {
+    font-size: 22px;
+  }
+
+  .vet-info p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .vet-register-button {
+    padding: 13px 16px;
+  }
 }
 </style>
