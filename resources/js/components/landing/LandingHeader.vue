@@ -1,40 +1,34 @@
-     <script setup>
-     import VetFlowLogo from '../common/VetFlowLogo.vue'
-    </script>    
-    <template> 
-    <!-- HEADER -->
-    <header class="header">
-      <div class="header-container">
+<script setup>
+import VetFlowLogo from '../common/VetFlowLogo.vue'
+</script>
 
-        <!-- Logo -->
-    <a href="#" class="brand">
-       <VetFlowLogo :size="44" />
-    </a>
+<template>
+  <header class="header">
+    <div class="header-container">
 
-        <!-- Menu -->
-        <nav class="nav-menu">
-          <a href="#como-funciona">Como funciona</a>
-          <a href="#veterinarios">Para veterinários</a>
-          <a href="#duvidas">Dúvidas</a>
-          <a href="#contato">Contato</a>
-        </nav>
+      <!-- Logo -->
+      <a href="#" class="brand" aria-label="VetFlow - Início">
+        <VetFlowLogo :size="44" />
+      </a>
 
-        <!-- Login -->
-        <router-link to="/login" class="login-button">
-          Entrar
-        </router-link>
+      <!-- Menu -->
+      <nav class="nav-menu" aria-label="Navegação principal">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#veterinarios">Para veterinários</a>
+        <a href="#duvidas">Dúvidas</a>
+        <a href="#contato">Contato</a>
+      </nav>
 
-      </div>
-    </header>
-    </template>
+      <!-- Login -->
+      <router-link to="/login" class="login-button">
+        Entrar
+      </router-link>
 
-    <style scoped>
-.landing-page {
-  min-height: 100vh;
-  background: #ffffff;
-  color: #0b2942;
-}
+    </div>
+  </header>
+</template>
 
+<style scoped>
 .header {
   width: 100%;
   background: #ffffff;
@@ -50,48 +44,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
 }
 
-.logo {
-  display: flex;
+.brand {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-}
-
-.logo-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50% 50% 50% 10px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  background: #009b72;
-  color: white;
-  font-size: 21px;
-}
-
-.logo-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.logo-name {
-  color: #0b2942;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.logo-name span {
-  color: #009b72;
-}
-
-.logo-text small {
-  margin-top: 4px;
-  color: #718096;
-  font-size: 10px;
+  flex-shrink: 0;
 }
 
 .nav-menu {
@@ -114,6 +73,7 @@
 .login-button {
   min-width: 105px;
   padding: 11px 24px;
+  box-sizing: border-box;
 
   border: 1px solid #009b72;
   border-radius: 9px;
@@ -123,6 +83,7 @@
   font-weight: 600;
   text-align: center;
   text-decoration: none;
+  white-space: nowrap;
 
   transition: 0.2s;
 }
@@ -132,4 +93,56 @@
   color: #ffffff;
 }
 
+/* TABLETS E CELULARES */
+@media (max-width: 760px) {
+  .header-container {
+    height: auto;
+    min-height: 72px;
+    padding: 12px 16px;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .login-button {
+    justify-self: end;
+    min-width: 0;
+    padding: 10px 16px;
+  }
+
+  .nav-menu {
+    grid-column: 1 / -1;
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+
+    min-width: 0;
+    gap: 8px 16px;
+  }
+
+  .nav-menu a {
+    font-size: 13px;
+    padding: 5px 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-container {
+    padding: 12px;
+  }
+
+  .nav-menu {
+    gap: 6px 12px;
+  }
+}
 </style>
