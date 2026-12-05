@@ -13,12 +13,18 @@ class Prontuario extends Model
 
     protected $fillable = [
         'pet_id',
+        'agendamento_id',
         'data_consulta',
+        'status',
         'motivo',
         'observacoes',
         'peso_kg',
         'temperatura_c',
         'prescricao',
+    ];
+
+    protected $attributes = [
+        'status' => 'finalizado',
     ];
 
     protected $casts = [
@@ -35,5 +41,11 @@ class Prontuario extends Model
     public function veterinario()
     {
         return $this->belongsTo(Veterinario::class);
+    }
+
+    // Novo relacionamento com a Agenda.
+    public function agendamento()
+    {
+        return $this->belongsTo(Agendamento::class);
     }
 }

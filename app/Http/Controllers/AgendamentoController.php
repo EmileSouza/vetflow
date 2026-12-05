@@ -7,6 +7,7 @@ use App\Models\Pet;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -51,20 +52,17 @@ class AgendamentoController extends Controller
                 'required',
                 'date',
             ],
-
             'veterinario_id' => [
                 'sometimes',
                 'required',
                 'integer',
                 Rule::in([$veterinarioId]),
             ],
-
             'pet_id' => [
                 'required',
                 'integer',
                 'exists:pets,id',
             ],
-
             'status' => [
                 'nullable',
                 Rule::in([
@@ -75,7 +73,6 @@ class AgendamentoController extends Controller
                     'cancelado',
                 ]),
             ],
-
             'tipo' => [
                 'nullable',
                 Rule::in([
@@ -85,7 +82,6 @@ class AgendamentoController extends Controller
                     'Exame',
                 ]),
             ],
-
             'observacao' => [
                 'nullable',
                 'string',
@@ -93,7 +89,7 @@ class AgendamentoController extends Controller
             ],
         ]);
 
-        // Verifica a propriedade real do pet.
+        // Confirma que o pet pertence ao profissional.
         $petAutorizado = Pet::query()
             ->whereKey($validated['pet_id'])
             ->whereHas(
@@ -137,16 +133,13 @@ class AgendamentoController extends Controller
                 'pet_id' => $validated['pet_id'],
                 'status' => $validated['status'] ?? 'pendente',
                 'tipo' => $validated['tipo'] ?? 'Consulta',
-                'observacao' =>
-                    $validated['observacao'] ?? null,
+                'observacao' => $validated['observacao'] ?? null,
             ]);
         } catch (QueryException $exception) {
             $codigo = (int) (
                 $exception->errorInfo[1] ?? 0
             );
 
-            // MySQL 1062: chave duplicada.
-            // O índice único permanece como proteção.
             if ($codigo === 1062) {
                 throw ValidationException::withMessages([
                     'veterinario_id' => [
@@ -181,13 +174,158 @@ class AgendamentoController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $this->consultaAutorizada($request)
+        $validated = $request->validate([
+            'data_hora' => [
+                'required',
+                'date',
+                'after:now',
+            ],
+            'motivo_remarcacao' => [
+                'required',
+                'string',
+                'min:3',
+                'max:500',
+            ],
+        ]);
+
+        $veterinarioId = $request->user()->getKey();
+
+        $dataNova = Carbon::parse(
+            $validated['data_hora']
+        )->format('Y-m-d H:i:s');
+
+        try {
+            $agendamento = DB::transaction(function () use (
+                $request,
+                $id,
+                $veterinarioId,
+                $dataNova,
+                $validated
+            ) {
+                $agendamento = $this
+                    ->consultaAutorizada($request)
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                // Só permite remarcar consultas abertas.
+                if (! in_array(
+                    $agendamento->status,
+                    ['pendente', 'confirmado'],
+                    true
+                )) {
+                    throw ValidationException::withMessages([
+                        'status' => [
+                            'Este agendamento não pode ser remarcado.',
+                        ],
+                    ]);
+                }
+
+                $dataAnterior = $agendamento
+                    ->data_hora
+                    ->format('Y-m-d H:i:s');
+
+                if ($dataAnterior === $dataNova) {
+                    throw ValidationException::withMessages([
+                        'data_hora' => [
+                            'Escolha um horário diferente do atual.',
+                        ],
+                    ]);
+                }
+
+                // Confere conflito de horário.
+                $conflito = Agendamento::query()
+                    ->where('veterinario_id', $veterinarioId)
+                    ->where('data_hora', $dataNova)
+                    ->where('id', '!=', $agendamento->id)
+                    ->exists();
+
+                if ($conflito) {
+                    throw ValidationException::withMessages([
+                        'data_hora' => [
+                            'Você já possui um agendamento neste horário.',
+                        ],
+                    ]);
+                }
+
+                // Atualiza o agendamento.
+                $agendamento->data_hora = $dataNova;
+                $agendamento->save();
+
+                // Registra o histórico na mesma transação.
+                DB::table('agendamento_remarcacoes')->insert([
+                    'agendamento_id' => $agendamento->id,
+                    'veterinario_id' => $veterinarioId,
+                    'data_hora_anterior' => $dataAnterior,
+                    'data_hora_nova' => $dataNova,
+                    'motivo' => $validated['motivo_remarcacao'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return $agendamento;
+            });
+        } catch (QueryException $exception) {
+            $codigo = (int) (
+                $exception->errorInfo[1] ?? 0
+            );
+
+            if ($codigo === 1062) {
+                throw ValidationException::withMessages([
+                    'data_hora' => [
+                        'Este horário já está reservado.',
+                    ],
+                ]);
+            }
+
+            throw $exception;
+        }
+
+        return response()->json(
+            $agendamento->load([
+                'pet:id,nome,tutor_id',
+                'pet.tutor:id,nome,veterinario_id',
+            ])
+        );
+    }
+
+    // NOVO: consultar o histórico de remarcações.
+    public function historicoRemarcacoes(
+        Request $request,
+        string $id
+    ) {
+        // Primeiro verifica se a consulta pertence
+        // ao veterinário autenticado.
+        $agendamento = $this->consultaAutorizada($request)
             ->findOrFail($id);
 
+        // Busca somente o histórico autorizado.
+        $historico = DB::table('agendamento_remarcacoes as r')
+            ->join(
+                'veterinarios as v',
+                'v.id',
+                '=',
+                'r.veterinario_id'
+            )
+            ->where('r.agendamento_id', $agendamento->id)
+            ->where(
+                'r.veterinario_id',
+                $request->user()->getKey()
+            )
+            ->select([
+                'r.id',
+                'r.data_hora_anterior',
+                'r.data_hora_nova',
+                'r.motivo',
+                'r.created_at',
+                'r.veterinario_id',
+                'v.nome as veterinario_nome',
+            ])
+            ->orderByDesc('r.id')
+            ->get();
+
         return response()->json([
-            'message' =>
-                'A edição de agendamentos ainda não está disponível.',
-        ], 405);
+            'data' => $historico,
+        ]);
     }
 
     public function destroy(Request $request, string $id)

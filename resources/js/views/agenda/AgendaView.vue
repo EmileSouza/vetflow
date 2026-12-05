@@ -10,17 +10,12 @@
       />
 
       <div class="p-6">
-        <!-- Data e atualização -->
         <section
           class="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
         >
-          <div
-            class="flex flex-wrap items-center justify-between gap-4"
-          >
+          <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p class="text-sm text-slate-500">
-                Hoje
-              </p>
+              <p class="text-sm text-slate-500">Hoje</p>
 
               <h2
                 data-cy="agenda-hoje"
@@ -42,7 +37,7 @@
 
               <button
                 type="button"
-                :disabled="carregando"
+                :disabled="carregando || salvandoReagendamento"
                 class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 @click="carregarAgendamentos"
               >
@@ -52,7 +47,17 @@
           </div>
         </section>
 
-        <!-- Erro de API -->
+        <!-- Mensagem de sucesso temporária -->
+        <div
+          v-if="mensagemSucesso"
+          data-cy="agenda-mensagem-sucesso"
+          role="status"
+          aria-live="polite"
+          class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
+        >
+          {{ mensagemSucesso }}
+        </div>
+
         <div
           v-if="erro"
           role="alert"
@@ -69,7 +74,6 @@
           </button>
         </div>
 
-        <!-- Carregamento -->
         <div
           v-if="carregando"
           role="status"
@@ -78,7 +82,6 @@
           Carregando agendamentos...
         </div>
 
-        <!-- Erro: não mostrar dados fictícios -->
         <div
           v-else-if="erro"
           class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500"
@@ -86,16 +89,12 @@
           Não foi possível consultar sua agenda.
         </div>
 
-        <!-- Agenda vazia -->
         <div
           v-else-if="agendamentos.length === 0"
           data-cy="agenda-vazia"
           class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"
         >
-          <div
-            class="mb-3 text-4xl"
-            aria-hidden="true"
-          >
+          <div class="mb-3 text-4xl" aria-hidden="true">
             📅
           </div>
 
@@ -116,7 +115,7 @@
           </RouterLink>
         </div>
 
-        <!-- Dados reais -->
+        <!-- Lista de agendamentos -->
         <div v-else class="space-y-4">
           <article
             v-for="agendamento in agendamentos"
@@ -124,9 +123,7 @@
             data-cy="agenda-item"
             class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
           >
-            <div
-              class="flex flex-wrap items-center justify-between gap-4"
-            >
+            <div class="flex flex-wrap items-center justify-between gap-4">
               <div class="flex items-center gap-4">
                 <div
                   class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-700"
@@ -139,16 +136,15 @@
                     {{ formatarData(agendamento.data_hora) }}
                   </p>
 
-                  <p
-                    class="mt-1 text-lg font-semibold text-slate-900"
-                  >
+                  <p class="mt-1 text-lg font-semibold text-slate-900">
                     {{ formatarHora(agendamento.data_hora) }}
                   </p>
 
-                  <p
-                    class="mt-1 font-medium text-slate-900"
-                  >
-                    {{ agendamento.pet?.nome || 'Pet não informado' }}
+                  <p class="mt-1 font-medium text-slate-900">
+                    {{
+                      agendamento.pet?.nome ||
+                      'Pet não informado'
+                    }}
                   </p>
 
                   <p class="text-sm text-slate-500">
@@ -161,9 +157,7 @@
                 </div>
               </div>
 
-              <div
-                class="flex flex-wrap items-center gap-3"
-              >
+              <div class="flex flex-wrap items-center gap-3">
                 <span
                   class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-800"
                 >
@@ -176,8 +170,47 @@
                   {{ nomeStatus(agendamento.status) }}
                 </span>
 
+                <!-- Atendimento ainda aberto -->
+                <button
+                  v-if="podeReagendar(agendamento)"
+                  type="button"
+                  data-cy="agenda-iniciar-atendimento"
+                  :disabled="salvandoReagendamento"
+                  class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  @click="abrirAtendimento(agendamento.id)"
+                >
+                  Iniciar atendimento
+                </button>
+
+                <!-- Consulta concluída -->
+                <button
+                  v-if="agendamentoConcluido(agendamento)"
+                  type="button"
+                  data-cy="agenda-ver-prontuario"
+                  class="rounded-lg border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+                  @click="abrirAtendimento(agendamento.id)"
+                >
+                  Ver prontuário
+                </button>
+
+                <button
+                  v-if="podeReagendar(agendamento)"
+                  type="button"
+                  data-cy="agenda-reagendar"
+                  :disabled="salvandoReagendamento"
+                  class="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                  @click="abrirReagendamento(agendamento)"
+                >
+                  {{
+                    reagendamentoId === agendamento.id
+                      ? 'Fechar reagendamento'
+                      : 'Reagendar'
+                  }}
+                </button>
+
                 <button
                   type="button"
+                  data-cy="agenda-ver"
                   class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   @click="alternarDetalhes(agendamento.id)"
                 >
@@ -190,13 +223,105 @@
               </div>
             </div>
 
-            <!-- Detalhes do agendamento real -->
+            <!-- Formulário de reagendamento -->
+            <form
+              v-if="reagendamentoId === agendamento.id"
+              data-cy="agenda-form-reagendar"
+              class="mt-4 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"
+              @submit.prevent="salvarReagendamento(agendamento)"
+            >
+              <h4 class="font-semibold text-slate-900">
+                Reagendar atendimento
+              </h4>
+
+              <p class="text-sm text-slate-600">
+                Horário atual:
+                {{ formatarData(agendamento.data_hora) }}
+                às
+                {{ formatarHora(agendamento.data_hora) }}
+              </p>
+
+              <div class="grid gap-4 md:grid-cols-2">
+                <label class="block text-sm font-medium text-slate-700">
+                  Nova data *
+
+                  <input
+                    v-model="formReagendamento.data"
+                    data-cy="reagendar-data"
+                    type="date"
+                    required
+                    class="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-3"
+                  />
+                </label>
+
+                <label class="block text-sm font-medium text-slate-700">
+                  Novo horário *
+
+                  <input
+                    v-model="formReagendamento.hora"
+                    data-cy="reagendar-hora"
+                    type="time"
+                    required
+                    class="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-3"
+                  />
+                </label>
+              </div>
+
+              <label class="block text-sm font-medium text-slate-700">
+                Motivo do reagendamento *
+
+                <textarea
+                  v-model.trim="formReagendamento.motivo"
+                  data-cy="reagendar-motivo"
+                  required
+                  minlength="3"
+                  maxlength="500"
+                  rows="3"
+                  placeholder="Ex.: Tutor solicitou mudança de horário"
+                  class="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-3"
+                />
+              </label>
+
+              <p
+                v-if="erroReagendamento"
+                role="alert"
+                class="text-sm text-red-700"
+              >
+                {{ erroReagendamento }}
+              </p>
+
+              <div class="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  :disabled="salvandoReagendamento"
+                  class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+                  @click="fecharReagendamento"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="submit"
+                  data-cy="reagendar-salvar"
+                  :disabled="salvandoReagendamento"
+                  class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {{
+                    salvandoReagendamento
+                      ? 'Salvando...'
+                      : 'Confirmar reagendamento'
+                  }}
+                </button>
+              </div>
+            </form>
+
+            <!-- Detalhes do agendamento -->
             <div
               v-if="detalhesId === agendamento.id"
               class="mt-4 border-t border-slate-100 pt-4"
             >
               <h4 class="font-semibold text-slate-900">
-                Detalhes do atendimento
+                Detalhes do agendamento
               </h4>
 
               <div class="mt-3 space-y-2 text-sm text-slate-600">
@@ -220,14 +345,130 @@
                   {{ formatarHora(agendamento.data_hora) }}
                 </p>
 
-                <p class="whitespace-pre-line">
-                  <strong>Observação:</strong>
+                <!--
+                  IMPORTANTE:
+                  Observação administrativa da Agenda.
+                  Não representa a observação clínica.
+                -->
+                <p
+                  data-cy="agenda-observacao-agendamento"
+                  class="whitespace-pre-line"
+                >
+                  <strong>Observação do agendamento:</strong>
                   {{
                     agendamento.observacao ||
-                    'Nenhuma observação registrada.'
+                    'Nenhuma observação informada no agendamento.'
                   }}
                 </p>
               </div>
+
+              <!-- Indicação para consulta de dados clínicos -->
+              <div
+                v-if="agendamentoConcluido(agendamento)"
+                data-cy="agenda-orientacao-prontuario"
+                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3"
+              >
+                <div>
+                  <p class="text-sm font-semibold text-blue-900">
+                    Informações clínicas
+                  </p>
+
+                  <p class="mt-1 text-xs leading-5 text-blue-800">
+                    Observações do exame, peso, temperatura
+                    e orientações são consultados no prontuário,
+                    quando houver registro.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  class="rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
+                  @click="abrirAtendimento(agendamento.id)"
+                >
+                  Abrir prontuário
+                </button>
+              </div>
+
+              <!-- Histórico de reagendamentos -->
+              <section
+                data-cy="agenda-historico"
+                class="mt-5 border-t border-slate-200 pt-4"
+              >
+                <h5 class="font-semibold text-slate-900">
+                  Histórico de reagendamentos
+                </h5>
+
+                <p
+                  v-if="carregandoHistorico"
+                  class="mt-3 text-sm text-slate-500"
+                >
+                  Carregando histórico...
+                </p>
+
+                <div
+                  v-else-if="erroHistorico"
+                  role="alert"
+                  class="mt-3 text-sm text-red-700"
+                >
+                  <p>{{ erroHistorico }}</p>
+
+                  <button
+                    type="button"
+                    class="mt-2 font-semibold underline"
+                    @click="carregarHistorico(agendamento.id)"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+
+                <p
+                  v-else-if="historico.length === 0"
+                  data-cy="agenda-historico-vazio"
+                  class="mt-3 text-sm text-slate-500"
+                >
+                  Nenhuma remarcação registrada para esta consulta.
+                </p>
+
+                <ol
+                  v-else
+                  data-cy="agenda-historico-lista"
+                  class="mt-3 space-y-3"
+                >
+                  <li
+                    v-for="registro in historico"
+                    :key="registro.id"
+                    data-cy="agenda-historico-item"
+                    class="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                  >
+                    <p class="font-medium text-slate-900">
+                      {{ formatarData(registro.data_hora_anterior) }}
+                      às
+                      {{ formatarHora(registro.data_hora_anterior) }}
+                      →
+                      {{ formatarData(registro.data_hora_nova) }}
+                      às
+                      {{ formatarHora(registro.data_hora_nova) }}
+                    </p>
+
+                    <p class="mt-2 whitespace-pre-line">
+                      <strong>Motivo:</strong>
+                      {{ registro.motivo }}
+                    </p>
+
+                    <p class="mt-1">
+                      <strong>Responsável:</strong>
+                      {{ registro.veterinario_nome }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500">
+                      Registrado em
+                      {{ formatarData(registro.created_at) }}
+                      às
+                      {{ formatarHora(registro.created_at) }}
+                    </p>
+                  </li>
+                </ol>
+              </section>
             </div>
           </article>
         </div>
@@ -237,16 +478,70 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref
+} from 'vue'
+
+import { useRouter } from 'vue-router'
 
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
 import { profissionalApi } from '../../services/profissionalApi'
 
+const router = useRouter()
+
 const agendamentos = ref([])
 const carregando = ref(true)
 const erro = ref('')
+
 const detalhesId = ref(null)
+const mensagemSucesso = ref('')
+
+const reagendamentoId = ref(null)
+const salvandoReagendamento = ref(false)
+const erroReagendamento = ref('')
+
+const formReagendamento = reactive({
+  data: '',
+  hora: '',
+  motivo: ''
+})
+
+const historico = ref([])
+const carregandoHistorico = ref(false)
+const erroHistorico = ref('')
+
+let versaoConsultaHistorico = 0
+let temporizadorSucesso = null
+
+function limparMensagemSucesso() {
+  if (temporizadorSucesso !== null) {
+    clearTimeout(temporizadorSucesso)
+    temporizadorSucesso = null
+  }
+
+  mensagemSucesso.value = ''
+}
+
+function mostrarMensagemSucesso(mensagem) {
+  limparMensagemSucesso()
+
+  mensagemSucesso.value = mensagem
+
+  temporizadorSucesso = setTimeout(() => {
+    mensagemSucesso.value = ''
+    temporizadorSucesso = null
+  }, 5000)
+}
+
+onBeforeUnmount(() => {
+  limparMensagemSucesso()
+  versaoConsultaHistorico++
+})
 
 const dataAtual = computed(() => {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -255,28 +550,14 @@ const dataAtual = computed(() => {
   }).format(new Date())
 })
 
-/*
- * O campo MySQL DATETIME representa o horário
- * registrado na agenda.
- *
- * Extraímos data e hora do próprio valor para
- * evitar deslocamentos acidentais de fuso horário
- * ao transformar a string em Date no navegador.
- */
 function partesDataHora(valor) {
-  if (!valor) {
-    return null
-  }
+  if (!valor) return null
 
-  const texto = String(valor)
-
-  const encontrado = texto.match(
+  const encontrado = String(valor).match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
   )
 
-  if (!encontrado) {
-    return null
-  }
+  if (!encontrado) return null
 
   return {
     ano: encontrado[1],
@@ -290,9 +571,7 @@ function partesDataHora(valor) {
 function formatarData(valor) {
   const partes = partesDataHora(valor)
 
-  if (!partes) {
-    return 'Data não informada'
-  }
+  if (!partes) return 'Data não informada'
 
   return `${partes.dia}/${partes.mes}/${partes.ano}`
 }
@@ -300,9 +579,7 @@ function formatarData(valor) {
 function formatarHora(valor) {
   const partes = partesDataHora(valor)
 
-  if (!partes) {
-    return '--:--'
-  }
+  if (!partes) return '--:--'
 
   return `${partes.hora}:${partes.minuto}`
 }
@@ -319,20 +596,199 @@ function nomeStatus(status) {
   return nomes[status] || status || 'Não informado'
 }
 
+function podeReagendar(agendamento) {
+  return ['pendente', 'confirmado'].includes(
+    agendamento.status
+  )
+}
+
+function agendamentoConcluido(agendamento) {
+  return ['concluido', 'concluído'].includes(
+    agendamento.status
+  )
+}
+
+function abrirAtendimento(id) {
+  router.push({
+    path: '/prontuarios',
+    query: {
+      agendamento_id: String(id)
+    }
+  })
+}
+
 function alternarDetalhes(id) {
-  detalhesId.value =
-    detalhesId.value === id ? null : id
+  if (detalhesId.value === id) {
+    detalhesId.value = null
+    versaoConsultaHistorico++
+    return
+  }
+
+  detalhesId.value = id
+  carregarHistorico(id)
+}
+
+async function carregarHistorico(id) {
+  const minhaVersao = ++versaoConsultaHistorico
+
+  historico.value = []
+  erroHistorico.value = ''
+  carregandoHistorico.value = true
+
+  try {
+    const resultado = await profissionalApi(
+      `agendamentos/${id}/remarcacoes`
+    )
+
+    if (
+      minhaVersao !== versaoConsultaHistorico ||
+      detalhesId.value !== id
+    ) {
+      return
+    }
+
+    if (!Array.isArray(resultado?.data)) {
+      throw new Error(
+        'O histórico retornado pela API é inválido.'
+      )
+    }
+
+    historico.value = resultado.data
+  } catch (error) {
+    if (
+      minhaVersao !== versaoConsultaHistorico ||
+      detalhesId.value !== id
+    ) {
+      return
+    }
+
+    erroHistorico.value =
+      error?.message ||
+      'Não foi possível carregar o histórico.'
+  } finally {
+    if (
+      minhaVersao === versaoConsultaHistorico &&
+      detalhesId.value === id
+    ) {
+      carregandoHistorico.value = false
+    }
+  }
+}
+
+function fecharReagendamento() {
+  if (salvandoReagendamento.value) return
+
+  reagendamentoId.value = null
+  erroReagendamento.value = ''
+
+  Object.assign(formReagendamento, {
+    data: '',
+    hora: '',
+    motivo: ''
+  })
+}
+
+function abrirReagendamento(agendamento) {
+  if (salvandoReagendamento.value) return
+
+  if (reagendamentoId.value === agendamento.id) {
+    fecharReagendamento()
+    return
+  }
+
+  const partes = partesDataHora(agendamento.data_hora)
+
+  if (!partes) {
+    erro.value =
+      'Não foi possível identificar a data deste agendamento.'
+    return
+  }
+
+  limparMensagemSucesso()
+  erroReagendamento.value = ''
+  reagendamentoId.value = agendamento.id
+
+  Object.assign(formReagendamento, {
+    data: `${partes.ano}-${partes.mes}-${partes.dia}`,
+    hora: `${partes.hora}:${partes.minuto}`,
+    motivo: ''
+  })
+}
+
+async function salvarReagendamento(agendamento) {
+  if (salvandoReagendamento.value) return
+
+  erroReagendamento.value = ''
+
+  const motivo = formReagendamento.motivo.trim()
+
+  const dataHora =
+    `${formReagendamento.data}T${formReagendamento.hora}:00`
+
+  const dataEscolhida = new Date(dataHora)
+
+  if (
+    !formReagendamento.data ||
+    !formReagendamento.hora ||
+    Number.isNaN(dataEscolhida.getTime()) ||
+    dataEscolhida.getTime() <= Date.now()
+  ) {
+    erroReagendamento.value =
+      'Informe uma data e um horário futuros válidos.'
+    return
+  }
+
+  if (motivo.length < 3 || motivo.length > 500) {
+    erroReagendamento.value =
+      'Informe um motivo de 3 a 500 caracteres.'
+    return
+  }
+
+  salvandoReagendamento.value = true
+
+  try {
+    await profissionalApi(
+      `agendamentos/${agendamento.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          data_hora: dataHora,
+          motivo_remarcacao: motivo
+        }
+      }
+    )
+
+    reagendamentoId.value = null
+    erroReagendamento.value = ''
+
+    Object.assign(formReagendamento, {
+      data: '',
+      hora: '',
+      motivo: ''
+    })
+
+    await carregarAgendamentos()
+
+    if (!erro.value) {
+      mostrarMensagemSucesso(
+        'Consulta reagendada com sucesso.'
+      )
+    }
+  } catch (error) {
+    erroReagendamento.value =
+      error?.message ||
+      'Não foi possível reagendar a consulta.'
+  } finally {
+    salvandoReagendamento.value = false
+  }
 }
 
 async function carregarAgendamentos() {
-  if (carregando.value && !erro.value) {
-    // A primeira carga é iniciada pelo onMounted.
-    // Uma atualização simultânea não é necessária.
-  }
-
   carregando.value = true
   erro.value = ''
   detalhesId.value = null
+
+  versaoConsultaHistorico++
 
   try {
     const resultado = await profissionalApi('agendamentos')
@@ -351,6 +807,7 @@ async function carregarAgendamentos() {
     )
   } catch (error) {
     agendamentos.value = []
+
     erro.value =
       error?.message ||
       'Não foi possível carregar a agenda.'
@@ -359,7 +816,5 @@ async function carregarAgendamentos() {
   }
 }
 
-onMounted(() => {
-  carregarAgendamentos()
-})
+onMounted(carregarAgendamentos)
 </script>
