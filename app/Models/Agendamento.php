@@ -33,4 +33,10 @@ class Agendamento extends Model
     {
         return $this->belongsTo(Veterinario::class);
     }
+
+    // Cada agendamento pode possuir um prontuario.
+    public function prontuario()
+    {
+        return $this->hasOne(Prontuario::class);
+    }
 }

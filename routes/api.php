@@ -15,21 +15,19 @@ use App\Http\Middleware\EnsureVeterinarioVerificado;
 
 /*
 |--------------------------------------------------------------------------
-| 1. Rotas públicas
+| 1. Rotas publicas
 |--------------------------------------------------------------------------
 */
 
 Route::post(
     '/login',
     [AuthController::class, 'login']
- )->middleware('throttle:5,1');
-
+)->middleware('throttle:5,1');
 
 Route::post(
     '/register',
     [AuthController::class, 'register']
 )->middleware('throttle:3,1');
-
 
 Route::get(
     '/veterinarios/buscar',
@@ -38,7 +36,7 @@ Route::get(
 
 /*
 |--------------------------------------------------------------------------
-| 2. Recuperação de senha
+| 2. Recuperacao de senha
 |--------------------------------------------------------------------------
 */
 
@@ -54,7 +52,7 @@ Route::post(
 
 /*
 |--------------------------------------------------------------------------
-| 3. Autenticação profissional
+| 3. Autenticacao profissional
 |--------------------------------------------------------------------------
 */
 
@@ -72,7 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | 4. Confirmação de e-mail
+    | 4. Confirmacao de e-mail
     |--------------------------------------------------------------------------
     */
 
@@ -102,10 +100,9 @@ Route::middleware('auth:sanctum')->group(function () {
         );
 
         Route::get(
-         '/veterinarios',
-         [VeterinarioController::class, 'index']
+            '/veterinarios',
+            [VeterinarioController::class, 'index']
         )->name('veterinarios.index');
-
 
         Route::apiResource(
             'tutores',
@@ -117,20 +114,51 @@ Route::middleware('auth:sanctum')->group(function () {
             PetController::class
         );
 
+        // Historico de reagendamentos.
+        Route::get(
+            '/agendamentos/{id}/remarcacoes',
+            [AgendamentoController::class, 'historicoRemarcacoes']
+        );
+
+        // NOVO: prontuario associado ao agendamento.
+        Route::get(
+            '/agendamentos/{id}/prontuario',
+            [ProntuarioController::class, 'porAgendamento']
+        );
+
         Route::apiResource(
             'agendamentos',
             AgendamentoController::class
         );
 
-        // Histórico clínico do profissional.
+        // Historico clinico do profissional.
         Route::get(
             '/prontuarios',
             [ProntuarioController::class, 'index']
         );
 
+        // Cadastro antigo: consulta ja finalizada.
         Route::post(
             '/prontuarios',
             [ProntuarioController::class, 'store']
+        );
+
+        // NOVO: iniciar atendimento como rascunho.
+        Route::post(
+            '/prontuarios/rascunhos',
+            [ProntuarioController::class, 'criarRascunho']
+        );
+
+        // NOVO: salvar sem finalizar.
+        Route::patch(
+            '/prontuarios/{id}/rascunho',
+            [ProntuarioController::class, 'atualizarRascunho']
+        );
+
+        // NOVO: finalizar atendimento.
+        Route::post(
+            '/prontuarios/{id}/finalizar',
+            [ProntuarioController::class, 'finalizar']
         );
 
         Route::get(
