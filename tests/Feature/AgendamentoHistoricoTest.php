@@ -6,6 +6,7 @@ use App\Models\Agendamento;
 use App\Models\Pet;
 use App\Models\Tutor;
 use App\Models\Veterinario;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -14,32 +15,44 @@ class AgendamentoHistoricoTest extends TestCase
 {
     use RefreshDatabase;
 
-    // CT-HIST-001: histórico na ordem mais recente.
+    private function dataLocal(
+        int $dias,
+        int $hora
+    ): Carbon {
+        return Carbon::now('America/Sao_Paulo')
+            ->addDays($dias)
+            ->setTime($hora, 0, 0);
+    }
+
+    private function dataBanco(Carbon $data): string
+    {
+        return $data->copy()
+            ->setTimezone('UTC')
+            ->format('Y-m-d H:i:s');
+    }
+
+    private function dataApi(Carbon $data): string
+    {
+        return $data->copy()
+            ->setTimezone('UTC')
+            ->toIso8601String();
+    }
+
+    // CT-HIST-001: historico na ordem mais recente.
     public function test_visualiza_remarcacoes_em_ordem_recente(): void
     {
         [$vet, $pet] = $this->criarVeterinarioEPet(1);
 
         Sanctum::actingAs($vet);
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $data1 = now()
-            ->addDays(8)
-            ->setTime(15, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $data2 = now()
-            ->addDays(9)
-            ->setTime(16, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 14);
+        $data1 = $this->dataLocal(8, 15);
+        $data2 = $this->dataLocal(9, 16);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' => $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
@@ -47,7 +60,7 @@ class AgendamentoHistoricoTest extends TestCase
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $data1,
+                'data_hora' => $data1->format('Y-m-d\TH:i:s'),
                 'motivo_remarcacao' => 'Primeira alteração',
             ]
         )->assertOk();
@@ -55,7 +68,7 @@ class AgendamentoHistoricoTest extends TestCase
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $data2,
+                'data_hora' => $data2->format('Y-m-d\TH:i:s'),
                 'motivo_remarcacao' => 'Segunda alteração',
             ]
         )->assertOk();
@@ -71,11 +84,11 @@ class AgendamentoHistoricoTest extends TestCase
             )
             ->assertJsonPath(
                 'data.0.data_hora_anterior',
-                $data1
+                $this->dataApi($data1)
             )
             ->assertJsonPath(
                 'data.0.data_hora_nova',
-                $data2
+                $this->dataApi($data2)
             )
             ->assertJsonPath(
                 'data.0.veterinario_nome',
@@ -84,10 +97,18 @@ class AgendamentoHistoricoTest extends TestCase
             ->assertJsonPath(
                 'data.1.motivo',
                 'Primeira alteração'
+            )
+            ->assertJsonPath(
+                'data.1.data_hora_anterior',
+                $this->dataApi($dataOriginal)
+            )
+            ->assertJsonPath(
+                'data.1.data_hora_nova',
+                $this->dataApi($data1)
             );
     }
 
-    // CT-HIST-002: consulta ainda não remarcada.
+    // CT-HIST-002: consulta ainda nao remarcada.
     public function test_consulta_sem_historico_retorna_lista_vazia(): void
     {
         [$vet, $pet] = $this->criarVeterinarioEPet(1);
@@ -106,7 +127,7 @@ class AgendamentoHistoricoTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
-    // CT-HIST-003: segurança entre veterinários.
+    // CT-HIST-003: seguranca entre veterinarios.
     public function test_outro_veterinario_nao_pode_ler_historico(): void
     {
         [$vetDono, $pet] = $this->criarVeterinarioEPet(1);
@@ -118,23 +139,18 @@ class AgendamentoHistoricoTest extends TestCase
             $pet
         );
 
-        // O veterinário dono cria uma remarcação.
         Sanctum::actingAs($vetDono);
 
-        $dataNova = now()
-            ->addDays(9)
-            ->setTime(16, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataNova = $this->dataLocal(9, 16);
 
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $dataNova,
+                'data_hora' => $dataNova->format('Y-m-d\TH:i:s'),
                 'motivo_remarcacao' => 'Pedido da tutora',
             ]
         )->assertOk();
 
-        // Outro veterinário tenta visualizar.
         Sanctum::actingAs($vetIntruso);
 
         $this->getJson(
@@ -149,17 +165,17 @@ class AgendamentoHistoricoTest extends TestCase
         return Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => now()
-                ->addDays(7)
-                ->setTime(14, 0, 0)
-                ->format('Y-m-d H:i:s'),
+            'data_hora' => $this->dataBanco(
+                $this->dataLocal(7, 14)
+            ),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
     }
 
-    private function criarVeterinarioEPet(int $numero): array
-    {
+    private function criarVeterinarioEPet(
+        int $numero
+    ): array {
         $vet = Veterinario::create([
             'nome' => "Doutor Teste {$numero}",
             'email' => "vet{$numero}@example.test",

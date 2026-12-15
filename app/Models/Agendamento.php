@@ -20,6 +20,14 @@ class Agendamento extends Model
         'observacao',
     ];
 
+    // Campos internos que nao devem aparecer
+    // nas respostas JSON da API.
+    protected $hidden = [
+        'horario_reservado',
+    ];
+
+    // O cast datetime padrao do Laravel
+    // serializa a data em ISO 8601 e UTC.
     protected $casts = [
         'data_hora' => 'datetime',
     ];

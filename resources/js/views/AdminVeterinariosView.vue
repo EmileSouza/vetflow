@@ -5,6 +5,7 @@ import adminApi, {
   obterAdmin,
   logoutAdmin
 } from '../services/adminApi'
+import { formatarDataHora } from '../utils/fusoHorarioAgenda.js'
 
 const router = useRouter()
 
@@ -46,16 +47,7 @@ function numero(valor) {
 }
 
 function dataFormatada(valor) {
-  if (!valor) return '—'
-
-  const data = new Date(valor)
-
-  return Number.isNaN(data.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('pt-BR', {
-        dateStyle: 'short',
-        timeStyle: 'short'
-      }).format(data)
+  return formatarDataHora(valor)
 }
 
 function tituloStatus(status) {

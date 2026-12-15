@@ -941,6 +941,7 @@ import {
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
 import { profissionalApi } from '../../services/profissionalApi'
+import { formatarDataHora } from '../../utils/fusoHorarioAgenda.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -1178,32 +1179,24 @@ function preencherFormulario(registro) {
   marcarFormularioComoSalvo()
 }
 
+// Exibe a data clínica no fuso operacional do VetFlow.
 function formatarData(valor) {
   if (!valor) return 'Data não informada'
 
-  const data = new Date(valor)
+  const resultado = formatarDataHora(valor)
 
-  if (Number.isNaN(data.getTime())) {
-    return 'Data inválida'
-  }
-
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(data)
+  return resultado === '—'
+    ? 'Data inválida'
+    : resultado
 }
 
+// Converte o horário do agendamento para America/Sao_Paulo.
 function formatarDataAgendamento(valor) {
-  const m = String(valor || '').match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
-  )
+  const resultado = formatarDataHora(valor)
 
-  return m
-    ? `${m[3]}/${m[2]}/${m[1]} às ${m[4]}:${m[5]}`
-    : 'Data não informada'
+  return resultado === '—'
+    ? 'Data não informada'
+    : resultado
 }
 
 function inicialPet(nome) {

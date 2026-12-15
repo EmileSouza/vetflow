@@ -6,6 +6,7 @@ use App\Models\Agendamento;
 use App\Models\Pet;
 use App\Models\Tutor;
 use App\Models\Veterinario;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,10 +25,7 @@ class DashboardProfissionalTest extends TestCase
             ->assertJsonPath('data.pets_com_agendamentos', 0)
             ->assertJsonPath('data.agendamentos_total', 0)
             ->assertJsonPath('data.atendimentos_hoje', 0)
-            ->assertJsonCount(
-                0,
-                'data.proximos_agendamentos'
-            );
+            ->assertJsonCount(0, 'data.proximos_agendamentos');
     }
 
     public function test_dashboard_mostra_somente_dados_do_veterinario_autenticado(): void
@@ -42,21 +40,26 @@ class DashboardProfissionalTest extends TestCase
         $this->agendar(
             $lucas,
             $petLucas1,
-            now()->addDays(2)->setTime(10, 0),
+            Carbon::now('America/Sao_Paulo')
+                ->addDays(2)
+                ->setTime(10, 0),
             'confirmado'
         );
 
         $this->agendar(
             $lucas,
             $petLucas2,
-            today()->setTime(9, 0),
+            Carbon::today('America/Sao_Paulo')
+                ->setTime(9, 0),
             'concluído'
         );
 
         $this->agendar(
             $camila,
             $petCamila,
-            now()->addDays(3)->setTime(15, 0),
+            Carbon::now('America/Sao_Paulo')
+                ->addDays(3)
+                ->setTime(15, 0),
             'confirmado'
         );
 
@@ -67,10 +70,7 @@ class DashboardProfissionalTest extends TestCase
             ->assertJsonPath('data.pets_com_agendamentos', 2)
             ->assertJsonPath('data.agendamentos_total', 2)
             ->assertJsonPath('data.atendimentos_hoje', 1)
-            ->assertJsonCount(
-                1,
-                'data.proximos_agendamentos'
-            )
+            ->assertJsonCount(1, 'data.proximos_agendamentos')
             ->assertJsonPath(
                 'data.proximos_agendamentos.0.pet_nome',
                 $petLucas1->nome
@@ -89,31 +89,33 @@ class DashboardProfissionalTest extends TestCase
         $pet3 = $this->criarPet(3, $vet);
         $pet4 = $this->criarPet(4, $vet);
 
+        $agora = Carbon::now('America/Sao_Paulo');
+
         $this->agendar(
             $vet,
             $pet2,
-            now()->addDays(3)->setTime(11, 0),
+            $agora->copy()->addDays(3)->setTime(11, 0),
             'pendente'
         );
 
         $this->agendar(
             $vet,
             $pet1,
-            now()->addDay()->setTime(10, 0),
+            $agora->copy()->addDay()->setTime(10, 0),
             'confirmado'
         );
 
         $this->agendar(
             $vet,
             $pet3,
-            now()->addDays(4)->setTime(12, 0),
+            $agora->copy()->addDays(4)->setTime(12, 0),
             'cancelado'
         );
 
         $this->agendar(
             $vet,
             $pet4,
-            now()->subDay()->setTime(8, 0),
+            $agora->copy()->subDay()->setTime(8, 0),
             'confirmado'
         );
 
@@ -121,10 +123,7 @@ class DashboardProfissionalTest extends TestCase
 
         $this->getJson('/api/dashboard-profissional')
             ->assertOk()
-            ->assertJsonCount(
-                2,
-                'data.proximos_agendamentos'
-            )
+            ->assertJsonCount(2, 'data.proximos_agendamentos')
             ->assertJsonPath(
                 'data.proximos_agendamentos.0.pet_nome',
                 $pet1->nome
@@ -158,8 +157,104 @@ class DashboardProfissionalTest extends TestCase
             );
     }
 
-    private function criarVeterinario(int $numero): Veterinario
+    // CT-FUSO-006 - NOVO
+    // Dashboard deve considerar o dia brasileiro,
+    // mesmo quando UTC ja estiver no dia seguinte.
+    public function test_dashboard_considera_dia_brasileiro_apos_as_21_horas(): void
     {
+        $this->travelTo(
+            Carbon::parse('2026-12-11 01:30:00', 'UTC')
+        );
+
+        try {
+            $vet = $this->criarVeterinario(1);
+            $pet = $this->criarPet(1, $vet);
+
+            // 09/12 as 23:59:59 no Brasil.
+            // Nao pertence ao dia atual.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-10 02:59:59', 'UTC'),
+                'concluido'
+            );
+
+            // 10/12 as 00:00 no Brasil.
+            // Inicio exato do dia atual.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-10 03:00:00', 'UTC'),
+                'concluido'
+            );
+
+            // 10/12 as 09:00 no Brasil.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-10 12:00:00', 'UTC'),
+                'concluído'
+            );
+
+            // 10/12 as 22:00 no Brasil.
+            // No banco, ja pertence ao dia 11.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-11 01:00:00', 'UTC'),
+                'concluido'
+            );
+
+            // Consulta cancelada no dia atual.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-10 15:00:00', 'UTC'),
+                'cancelado'
+            );
+
+            // Proxima consulta: 10/12 as 23:00.
+            $proximo = $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-11 02:00:00', 'UTC'),
+                'confirmado'
+            );
+
+            // Registro sintetico para verificar
+            // o limite exclusivo do dia atual.
+            // 11/12 as 00:00 no Brasil.
+            $this->agendar(
+                $vet,
+                $pet,
+                Carbon::parse('2026-12-11 03:00:00', 'UTC'),
+                'concluido'
+            );
+
+            $this->autenticar($vet);
+
+            $this->getJson('/api/dashboard-profissional')
+                ->assertOk()
+                ->assertJsonPath('data.pets_com_agendamentos', 1)
+                ->assertJsonPath('data.agendamentos_total', 7)
+                ->assertJsonPath('data.atendimentos_hoje', 3)
+                ->assertJsonCount(1, 'data.proximos_agendamentos')
+                ->assertJsonPath(
+                    'data.proximos_agendamentos.0.id',
+                    $proximo->id
+                )
+                ->assertJsonPath(
+                    'data.proximos_agendamentos.0.data_hora',
+                    '2026-12-11T02:00:00+00:00'
+                );
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    private function criarVeterinario(
+        int $numero
+    ): Veterinario {
         $vet = Veterinario::create([
             'nome' => "Veterinario Teste {$numero}",
             'email' => "vet.dashboard.{$numero}@example.test",
@@ -214,7 +309,9 @@ class DashboardProfissionalTest extends TestCase
         return Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataHora->format('Y-m-d H:i:s'),
+            'data_hora' => $dataHora->copy()
+                ->setTimezone('UTC')
+                ->format('Y-m-d H:i:s'),
             'status' => $status,
         ]);
     }

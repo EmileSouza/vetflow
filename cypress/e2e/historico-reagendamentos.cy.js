@@ -12,7 +12,7 @@ describe('VetFlow - Historico de reagendamentos', () => {
 
   const agendamentoThor = {
     id: 71,
-    data_hora: '2026-12-11T15:30:00',
+    data_hora: '2026-12-11T18:30:00Z',
     tipo: 'Consulta',
     status: 'confirmado',
     observacao: 'Consulta de rotina',
@@ -31,10 +31,10 @@ describe('VetFlow - Historico de reagendamentos', () => {
     agendamento_id: 71,
     veterinario_id: 9001,
     veterinario_nome: 'Lucas Teste',
-    data_hora_anterior: '2026-12-10 14:00:00',
-    data_hora_nova: '2026-12-11 15:30:00',
+    data_hora_anterior: '2026-12-10T17:00:00Z',
+    data_hora_nova: '2026-12-11T18:30:00Z',
     motivo: 'Tutora solicitou alteração pelo WhatsApp.',
-    created_at: '2026-12-03 11:31:55'
+    created_at: '2026-12-03T14:31:55Z'
   }
 
   function prepararSessao(window) {
@@ -113,7 +113,10 @@ describe('VetFlow - Historico de reagendamentos', () => {
       .and('contain.text', '14:00')
       .and('contain.text', '11/12/2026')
       .and('contain.text', '15:30')
-      .and('contain.text', 'Tutora solicitou alteração pelo WhatsApp.')
+      .and(
+        'contain.text',
+        'Tutora solicitou alteração pelo WhatsApp.'
+      )
       .and('contain.text', 'Lucas Teste')
 
     // Ocultar os detalhes esconde o historico.
@@ -129,7 +132,7 @@ describe('VetFlow - Historico de reagendamentos', () => {
     const agendamentoFifi = {
       ...agendamentoThor,
       id: 72,
-      data_hora: '2026-12-12T09:00:00',
+      data_hora: '2026-12-12T12:00:00Z',
       pet: {
         id: 11,
         nome: 'Fifi',

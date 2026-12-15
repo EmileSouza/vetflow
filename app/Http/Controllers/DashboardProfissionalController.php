@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agendamento;
+use App\Services\FusoHorarioAgenda;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,9 +13,9 @@ class DashboardProfissionalController extends Controller
     {
         $veterinarioId = $request->user()->getKey();
 
-        // A consulta base exige duas condições:
-        // 1. O agendamento pertence ao veterinário.
-        // 2. O tutor do pet também pertence a ele.
+        // A consulta base exige duas condicoes:
+        // 1. O agendamento pertence ao veterinario.
+        // 2. O tutor do pet tambem pertence a ele.
         $agendamentos = Agendamento::query()
             ->where('veterinario_id', $veterinarioId)
             ->whereHas(
@@ -25,24 +26,41 @@ class DashboardProfissionalController extends Controller
                 )
             );
 
+        // Total de pets distintos com agendamentos.
         $petsComAgendamentos = (clone $agendamentos)
             ->distinct()
             ->count('pet_id');
 
+        // Total de agendamentos do profissional.
         $agendamentosTotal = (clone $agendamentos)
             ->count();
 
+        // Usa a mesma referencia de tempo em todo
+        // o processamento do Dashboard.
+        $agora = now();
+
+        // Calcula os limites do dia brasileiro
+        // e converte ambos para UTC.
+        [$inicioHoje, $fimHoje] =
+            FusoHorarioAgenda::limitesDia($agora);
+
+        // Conta agendamentos concluidos cuja data
+        // pertence ao dia local do veterinario.
         $atendimentosHoje = (clone $agendamentos)
-            ->whereDate(
-                'data_hora',
-                today()->toDateString()
-            )
+            ->where('data_hora', '>=', $inicioHoje)
+            ->where('data_hora', '<', $fimHoje)
             ->whereIn('status', [
                 'concluído',
                 'concluido',
             ])
             ->count();
 
+        // Normaliza o horario atual para UTC.
+        $agoraBanco = FusoHorarioAgenda::paraBanco(
+            $agora
+        );
+
+        // Busca os proximos cinco atendimentos ativos.
         $proximosAgendamentos = (clone $agendamentos)
             ->with([
                 'pet:id,nome,tutor_id',
@@ -51,7 +69,7 @@ class DashboardProfissionalController extends Controller
             ->where(
                 'data_hora',
                 '>=',
-                now()->format('Y-m-d H:i:s')
+                $agoraBanco
             )
             ->whereIn('status', [
                 'pendente',
@@ -64,13 +82,22 @@ class DashboardProfissionalController extends Controller
             ->map(function (Agendamento $agendamento) {
                 return [
                     'id' => $agendamento->id,
-                    'data_hora' => $agendamento
-                        ->data_hora
-                        ->format('Y-m-d\TH:i:s'),
-                    'pet_nome' => $agendamento->pet?->nome,
+
+                    // Retorna a data em UTC
+                    // com fuso horario explicito.
+                    'data_hora' =>
+                        FusoHorarioAgenda::paraApi(
+                            $agendamento->data_hora
+                        ),
+
+                    'pet_nome' =>
+                        $agendamento->pet?->nome,
+
                     'tutor_nome' =>
                         $agendamento->pet?->tutor?->nome,
-                    'status' => $agendamento->status,
+
+                    'status' =>
+                        $agendamento->status,
                 ];
             })
             ->values()
@@ -80,10 +107,13 @@ class DashboardProfissionalController extends Controller
             'data' => [
                 'pets_com_agendamentos' =>
                     $petsComAgendamentos,
+
                 'agendamentos_total' =>
                     $agendamentosTotal,
+
                 'atendimentos_hoje' =>
                     $atendimentosHoje,
+
                 'proximos_agendamentos' =>
                     $proximosAgendamentos,
             ],

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agendamento;
 use App\Models\Pet;
 use App\Models\Prontuario;
+use App\Models\Veterinario;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -246,50 +247,65 @@ class ProntuarioController extends Controller
 
         $agendamentoId = $validated['agendamento_id'] ?? null;
 
-        if ($agendamentoId !== null) {
-            $agendamento = $this
-                ->agendamentosAutorizados($request)
-                ->findOrFail($agendamentoId);
-
-            // O pet do prontuario precisa ser exatamente
-            // o mesmo pet do agendamento.
-            if (
-                (int) $agendamento->pet_id !==
-                (int) $validated['pet_id']
-            ) {
-                throw ValidationException::withMessages([
-                    'agendamento_id' => [
-                        'O agendamento não pertence ao pet informado.',
-                    ],
-                ]);
-            }
-
-            // Nao iniciar atendimento de consulta encerrada.
-            if (! in_array(
-                $agendamento->status,
-                ['pendente', 'confirmado'],
-                true
-            )) {
-                throw ValidationException::withMessages([
-                    'agendamento_id' => [
-                        'Não é possível iniciar um atendimento para esta consulta.',
-                    ],
-                ]);
-            }
-        }
-
-        $prontuario = new Prontuario($validated);
-
-        $prontuario->veterinario_id =
-            $request->user()->getKey();
-
-        // A data clinica e registrada ao iniciar.
-        // Ela nao usa automaticamente a data agendada.
-        $prontuario->data_consulta = now();
-        $prontuario->status = 'rascunho';
-
         try {
-            $prontuario->save();
+            $prontuario = DB::transaction(function () use (
+                $request,
+                $validated,
+                $agendamentoId
+            ) {
+                // Usa o mesmo bloqueio das operacoes da Agenda.
+                Veterinario::query()
+                    ->whereKey($request->user()->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($agendamentoId !== null) {
+                    $agendamento = $this
+                        ->agendamentosAutorizados($request)
+                        ->lockForUpdate()
+                        ->findOrFail($agendamentoId);
+
+                    // O pet do prontuario precisa ser exatamente
+                    // o mesmo pet do agendamento.
+                    if (
+                        (int) $agendamento->pet_id !==
+                        (int) $validated['pet_id']
+                    ) {
+                        throw ValidationException::withMessages([
+                            'agendamento_id' => [
+                                'O agendamento não pertence ao pet informado.',
+                            ],
+                        ]);
+                    }
+
+                    // Nao iniciar atendimento de consulta encerrada.
+                    if (! in_array(
+                        $agendamento->status,
+                        ['pendente', 'confirmado'],
+                        true
+                    )) {
+                        throw ValidationException::withMessages([
+                            'agendamento_id' => [
+                                'Não é possível iniciar um atendimento para esta consulta.',
+                            ],
+                        ]);
+                    }
+                }
+
+                $prontuario = new Prontuario($validated);
+
+                $prontuario->veterinario_id =
+                    $request->user()->getKey();
+
+                // A data clinica e registrada ao iniciar.
+                // Ela nao usa automaticamente a data agendada.
+                $prontuario->data_consulta = now();
+                $prontuario->status = 'rascunho';
+
+                $prontuario->save();
+
+                return $prontuario;
+            });
         } catch (QueryException $exception) {
             $codigo = (int) (
                 $exception->errorInfo[1] ?? 0
@@ -395,6 +411,12 @@ class ProntuarioController extends Controller
             $request,
             $id
         ) {
+            // Serializa a finalizacao com as operacoes da Agenda.
+            Veterinario::query()
+                ->whereKey($request->user()->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $prontuario = $this
                 ->consultaAutorizada($request)
                 ->lockForUpdate()

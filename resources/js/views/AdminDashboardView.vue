@@ -6,6 +6,7 @@ import adminApi, {
   logoutAdmin
 } from '../services/adminApi'
 import AdminAgendamentosChart from '../components/Admin/AdminAgendamentosChart.vue'
+import { formatarData } from '../utils/fusoHorarioAgenda.js'
 
 const router = useRouter()
 const graficoAgendamentos = ref(null)
@@ -88,13 +89,7 @@ function numero(valor) {
 }
 
 function dataCadastro(valor) {
-  if (!valor) return '—'
-
-  const data = new Date(valor)
-
-  return Number.isNaN(data.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('pt-BR').format(data)
+  return formatarData(valor)
 }
 
 function mensagemErro(error, padrao) {

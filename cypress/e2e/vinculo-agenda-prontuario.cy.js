@@ -11,7 +11,7 @@ describe('VetFlow - Vinculo Agenda e Prontuario', () => {
   const thor = {
     id: 2,
     pet_id: 10,
-    data_hora: '2026-12-11T15:30:00',
+    data_hora: '2026-12-11T18:30:00Z',
     status: 'confirmado',
     tipo: 'Consulta',
     pet: {
@@ -30,7 +30,7 @@ describe('VetFlow - Vinculo Agenda e Prontuario', () => {
     agendamento_id: null,
     status: 'finalizado',
     motivo: 'Consulta de rotina',
-    data_consulta: '2026-12-02T09:57:00',
+    data_consulta: '2026-12-02T12:57:00Z',
     peso_kg: null,
     temperatura_c: null,
     observacoes: null,
@@ -106,6 +106,7 @@ describe('VetFlow - Vinculo Agenda e Prontuario', () => {
     cy.get('[data-cy="atendimento-resumo"]')
       .should('contain.text', 'Mariana Oliveira')
       .and('contain.text', '11/12/2026')
+      .and('contain.text', '15:30')
 
     cy.get('[data-cy="prontuario-formulario"]')
       .should('be.visible')
