@@ -11,20 +11,38 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
   }
 
   function dataFutura(dias) {
-    const data = new Date()
-    data.setDate(data.getDate() + dias)
+    const partes = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date())
 
-    const ano = data.getFullYear()
-    const mes = String(data.getMonth() + 1).padStart(2, '0')
-    const dia = String(data.getDate()).padStart(2, '0')
+    const valores = Object.fromEntries(
+      partes.map(({ type, value }) => [type, value])
+    )
 
-    return `${ano}-${mes}-${dia}`
+    const data = new Date(Date.UTC(
+      Number(valores.year),
+      Number(valores.month) - 1,
+      Number(valores.day) + dias
+    ))
+
+    return data.toISOString().slice(0, 10)
+  }
+
+  // O mock simula a conversao do Laravel para UTC.
+  // As datas contemporaneas destes testes usam UTC-03:00.
+  function paraUtc(dataHoraLocal) {
+    return new Date(
+      `${dataHoraLocal}-03:00`
+    ).toISOString()
   }
 
   function criarAgendamento(status = 'confirmado') {
     return {
       id: 71,
-      data_hora: `${dataFutura(7)}T14:00:00`,
+      data_hora: paraUtc(`${dataFutura(7)}T14:00:00`),
       tipo: 'Consulta',
       status,
       observacao: 'Consulta da Fifi',
@@ -91,7 +109,7 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
       (req) => {
         agendamentoAtual = {
           ...agendamentoAtual,
-          data_hora: req.body.data_hora
+          data_hora: paraUtc(req.body.data_hora)
         }
 
         req.reply({
@@ -110,6 +128,12 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
 
     cy.get('[data-cy="agenda-form-reagendar"]')
       .should('be.visible')
+
+    cy.get('[data-cy="reagendar-data"]')
+      .should('have.value', dataFutura(7))
+
+    cy.get('[data-cy="reagendar-hora"]')
+      .should('have.value', '14:00')
 
     cy.get('[data-cy="reagendar-data"]')
       .clear()
@@ -217,7 +241,7 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
     const concluido = {
       ...criarAgendamento('concluido'),
       id: 72,
-      data_hora: `${dataFutura(9)}T10:00:00`
+      data_hora: paraUtc(`${dataFutura(9)}T10:00:00`)
     }
 
     cy.intercept('GET', '**/api/agendamentos', {

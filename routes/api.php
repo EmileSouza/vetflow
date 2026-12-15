@@ -10,6 +10,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CodigoEmailController;
 use App\Http\Controllers\DashboardProfissionalController;
 use App\Http\Controllers\ProntuarioController;
+use App\Http\Controllers\DisponibilidadeController;
+use App\Http\Controllers\BloqueioDisponibilidadeController;
 
 use App\Http\Middleware\EnsureVeterinarioVerificado;
 
@@ -99,28 +101,86 @@ Route::middleware('auth:sanctum')->group(function () {
             [DashboardProfissionalController::class, 'index']
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | MISSAO 07 - Disponibilidade dos Veterinarios
+        |--------------------------------------------------------------------------
+        */
+
+        // Consultar horarios semanais.
+        Route::get(
+            '/disponibilidade',
+            [DisponibilidadeController::class, 'index']
+        );
+
+        // Salvar horarios semanais.
+        Route::put(
+            '/disponibilidade/horarios',
+            [DisponibilidadeController::class, 'atualizarHorarios']
+        );
+
+        // Consultar bloqueios, ferias e folgas.
+        Route::get(
+            '/disponibilidade/bloqueios',
+            [BloqueioDisponibilidadeController::class, 'index']
+        );
+
+        // Criar um bloqueio.
+        Route::post(
+            '/disponibilidade/bloqueios',
+            [BloqueioDisponibilidadeController::class, 'store']
+        );
+
+        // Excluir um bloqueio do proprio profissional.
+        Route::delete(
+            '/disponibilidade/bloqueios/{id}',
+            [BloqueioDisponibilidadeController::class, 'destroy']
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Veterinarios
+        |--------------------------------------------------------------------------
+        */
+
         Route::get(
             '/veterinarios',
             [VeterinarioController::class, 'index']
         )->name('veterinarios.index');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Tutores
+        |--------------------------------------------------------------------------
+        */
 
         Route::apiResource(
             'tutores',
             TutorController::class
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | Pets
+        |--------------------------------------------------------------------------
+        */
+
         Route::apiResource(
             'pets',
             PetController::class
         );
 
-        // Historico de reagendamentos.
+        /*
+        |--------------------------------------------------------------------------
+        | Agendamentos
+        |--------------------------------------------------------------------------
+        */
+
         Route::get(
             '/agendamentos/{id}/remarcacoes',
             [AgendamentoController::class, 'historicoRemarcacoes']
         );
 
-        // NOVO: prontuario associado ao agendamento.
         Route::get(
             '/agendamentos/{id}/prontuario',
             [ProntuarioController::class, 'porAgendamento']
@@ -131,31 +191,32 @@ Route::middleware('auth:sanctum')->group(function () {
             AgendamentoController::class
         );
 
-        // Historico clinico do profissional.
+        /*
+        |--------------------------------------------------------------------------
+        | Prontuarios
+        |--------------------------------------------------------------------------
+        */
+
         Route::get(
             '/prontuarios',
             [ProntuarioController::class, 'index']
         );
 
-        // Cadastro antigo: consulta ja finalizada.
         Route::post(
             '/prontuarios',
             [ProntuarioController::class, 'store']
         );
 
-        // NOVO: iniciar atendimento como rascunho.
         Route::post(
             '/prontuarios/rascunhos',
             [ProntuarioController::class, 'criarRascunho']
         );
 
-        // NOVO: salvar sem finalizar.
         Route::patch(
             '/prontuarios/{id}/rascunho',
             [ProntuarioController::class, 'atualizarRascunho']
         );
 
-        // NOVO: finalizar atendimento.
         Route::post(
             '/prontuarios/{id}/finalizar',
             [ProntuarioController::class, 'finalizar']
@@ -165,5 +226,6 @@ Route::middleware('auth:sanctum')->group(function () {
             '/prontuarios/{id}',
             [ProntuarioController::class, 'show']
         );
+
     });
 });

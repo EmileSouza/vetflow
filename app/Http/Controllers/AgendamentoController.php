@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Agendamento;
 use App\Models\Pet;
-use Carbon\Carbon;
+use App\Models\Veterinario;
+use App\Services\FusoHorarioAgenda;
+use App\Services\VerificadorHorarioAgendamento;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,26 +45,28 @@ class AgendamentoController extends Controller
         ]);
     }
 
-    public function store(Request $request)
-    {
+    public function store(
+        Request $request,
+        VerificadorHorarioAgendamento $verificador
+    ) {
         $veterinarioId = $request->user()->getKey();
 
         $validated = $request->validate([
-            'data_hora' => [
-                'required',
-                'date',
-            ],
+            'data_hora' => ['required', 'date'],
+
             'veterinario_id' => [
                 'sometimes',
                 'required',
                 'integer',
                 Rule::in([$veterinarioId]),
             ],
+
             'pet_id' => [
                 'required',
                 'integer',
                 'exists:pets,id',
             ],
+
             'status' => [
                 'nullable',
                 Rule::in([
@@ -73,6 +77,7 @@ class AgendamentoController extends Controller
                     'cancelado',
                 ]),
             ],
+
             'tipo' => [
                 'nullable',
                 Rule::in([
@@ -82,6 +87,7 @@ class AgendamentoController extends Controller
                     'Exame',
                 ]),
             ],
+
             'observacao' => [
                 'nullable',
                 'string',
@@ -89,7 +95,6 @@ class AgendamentoController extends Controller
             ],
         ]);
 
-        // Confirma que o pet pertence ao profissional.
         $petAutorizado = Pet::query()
             ->whereKey($validated['pet_id'])
             ->whereHas(
@@ -103,48 +108,81 @@ class AgendamentoController extends Controller
 
         if (! $petAutorizado) {
             throw ValidationException::withMessages([
-                'pet_id' => [
+                'pet_id' =>
                     'Selecione um pet cadastrado na sua conta.',
-                ],
             ]);
         }
 
-        $dataHora = Carbon::parse(
+        // Interpreta o horario informado pelo usuario.
+        // Datas sem fuso utilizam America/Sao_Paulo.
+        // Datas com fuso explicito preservam o instante.
+        $inicio = FusoHorarioAgenda::receber(
             $validated['data_hora']
-        )->format('Y-m-d H:i:s');
+        );
 
-        $conflito = Agendamento::query()
-            ->where('veterinario_id', $veterinarioId)
-            ->where('data_hora', $dataHora)
-            ->exists();
-
-        if ($conflito) {
-            throw ValidationException::withMessages([
-                'veterinario_id' => [
-                    'Você já possui um agendamento neste horário.',
-                ],
-            ]);
-        }
+        // O banco armazena os horarios em UTC.
+        $dataHora = FusoHorarioAgenda::paraBanco(
+            $inicio
+        );
 
         try {
-            $agendamento = Agendamento::create([
-                'data_hora' => $dataHora,
-                'veterinario_id' => $veterinarioId,
-                'pet_id' => $validated['pet_id'],
-                'status' => $validated['status'] ?? 'pendente',
-                'tipo' => $validated['tipo'] ?? 'Consulta',
-                'observacao' => $validated['observacao'] ?? null,
-            ]);
-        } catch (QueryException $exception) {
-            $codigo = (int) (
-                $exception->errorInfo[1] ?? 0
-            );
+            $agendamento = DB::transaction(function () use (
+                $veterinarioId,
+                $validated,
+                $inicio,
+                $dataHora,
+                $verificador
+            ) {
+                // Serializa operacoes do mesmo veterinario.
+                $vet = Veterinario::query()
+                    ->whereKey($veterinarioId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if ($codigo === 1062) {
+                // Impede a criacao de consultas no passado
+                // ou no mesmo instante atual.
+                // A validacao acontece depois do bloqueio,
+                // considerando o momento efetivo da operacao.
+                if ($inicio->lessThanOrEqualTo(now())) {
+                    throw ValidationException::withMessages([
+                        'data_hora' =>
+                            'O agendamento deve possuir uma '
+                            . 'data e um horario futuros.',
+                    ]);
+                }
+
+                // Valida conflitos, bloqueios e expediente.
+                $verificador->validar(
+                    $vet,
+                    $inicio,
+                    null,
+                    'veterinario_id'
+                );
+
+                return Agendamento::create([
+                    'data_hora' => $dataHora,
+
+                    'veterinario_id' =>
+                        $veterinarioId,
+
+                    'pet_id' =>
+                        $validated['pet_id'],
+
+                    'status' =>
+                        $validated['status'] ?? 'pendente',
+
+                    'tipo' =>
+                        $validated['tipo'] ?? 'Consulta',
+
+                    'observacao' =>
+                        $validated['observacao'] ?? null,
+                ]);
+            });
+        } catch (QueryException $exception) {
+            if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
                 throw ValidationException::withMessages([
-                    'veterinario_id' => [
-                        'Este horário já está reservado na sua agenda.',
-                    ],
+                    'veterinario_id' =>
+                        'Este horario ja esta reservado na sua agenda.',
                 ]);
             }
 
@@ -172,14 +210,17 @@ class AgendamentoController extends Controller
         return response()->json($agendamento);
     }
 
-    public function update(Request $request, string $id)
-    {
+    public function update(
+        Request $request,
+        string $id,
+        VerificadorHorarioAgendamento $verificador
+    ) {
         $validated = $request->validate([
             'data_hora' => [
                 'required',
                 'date',
-                'after:now',
             ],
+
             'motivo_remarcacao' => [
                 'required',
                 'string',
@@ -190,90 +231,118 @@ class AgendamentoController extends Controller
 
         $veterinarioId = $request->user()->getKey();
 
-        $dataNova = Carbon::parse(
+        // Converte antes de verificar se a data
+        // escolhida realmente esta no futuro.
+        $inicio = FusoHorarioAgenda::receber(
             $validated['data_hora']
-        )->format('Y-m-d H:i:s');
+        );
+
+        if ($inicio->lessThanOrEqualTo(now())) {
+            throw ValidationException::withMessages([
+                'data_hora' =>
+                    'Escolha uma data e um horario futuros.',
+            ]);
+        }
+
+        $dataNova = FusoHorarioAgenda::paraBanco(
+            $inicio
+        );
 
         try {
             $agendamento = DB::transaction(function () use (
                 $request,
                 $id,
                 $veterinarioId,
+                $inicio,
                 $dataNova,
-                $validated
+                $validated,
+                $verificador
             ) {
-                $agendamento = $this
-                    ->consultaAutorizada($request)
+                $vet = Veterinario::query()
+                    ->whereKey($veterinarioId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $agendamento = $this->consultaAutorizada($request)
                     ->lockForUpdate()
                     ->findOrFail($id);
 
-                // Só permite remarcar consultas abertas.
                 if (! in_array(
                     $agendamento->status,
                     ['pendente', 'confirmado'],
                     true
                 )) {
                     throw ValidationException::withMessages([
-                        'status' => [
-                            'Este agendamento não pode ser remarcado.',
-                        ],
+                        'status' =>
+                            'Este agendamento nao pode ser remarcado.',
                     ]);
                 }
 
-                $dataAnterior = $agendamento
-                    ->data_hora
-                    ->format('Y-m-d H:i:s');
+                // Confirma novamente o horario depois
+                // de adquirir os bloqueios da transacao.
+                // Evita aceitar uma remarcacao cujo horario
+                // tenha passado durante a espera pelo lock.
+                if ($inicio->lessThanOrEqualTo(now())) {
+                    throw ValidationException::withMessages([
+                        'data_hora' =>
+                            'Escolha uma data e um horario futuros.',
+                    ]);
+                }
 
+                $dataAnterior =
+                    FusoHorarioAgenda::paraBanco(
+                        $agendamento->data_hora
+                    );
+
+                // Compara os dois horarios em UTC.
+                // Fusos diferentes podem representar
+                // exatamente o mesmo instante.
                 if ($dataAnterior === $dataNova) {
                     throw ValidationException::withMessages([
-                        'data_hora' => [
-                            'Escolha um horário diferente do atual.',
-                        ],
+                        'data_hora' =>
+                            'Escolha um horario diferente do atual.',
                     ]);
                 }
 
-                // Confere conflito de horário.
-                $conflito = Agendamento::query()
-                    ->where('veterinario_id', $veterinarioId)
-                    ->where('data_hora', $dataNova)
-                    ->where('id', '!=', $agendamento->id)
-                    ->exists();
+                $verificador->validar(
+                    $vet,
+                    $inicio,
+                    (int) $agendamento->getKey(),
+                    'data_hora'
+                );
 
-                if ($conflito) {
-                    throw ValidationException::withMessages([
-                        'data_hora' => [
-                            'Você já possui um agendamento neste horário.',
-                        ],
-                    ]);
-                }
-
-                // Atualiza o agendamento.
                 $agendamento->data_hora = $dataNova;
                 $agendamento->save();
 
-                // Registra o histórico na mesma transação.
+                // Preserva o historico em UTC.
                 DB::table('agendamento_remarcacoes')->insert([
-                    'agendamento_id' => $agendamento->id,
-                    'veterinario_id' => $veterinarioId,
-                    'data_hora_anterior' => $dataAnterior,
-                    'data_hora_nova' => $dataNova,
-                    'motivo' => $validated['motivo_remarcacao'],
+                    'agendamento_id' =>
+                        $agendamento->id,
+
+                    'veterinario_id' =>
+                        $veterinarioId,
+
+                    'data_hora_anterior' =>
+                        $dataAnterior,
+
+                    'data_hora_nova' =>
+                        $dataNova,
+
+                    'motivo' =>
+                        $validated['motivo_remarcacao'],
+
                     'created_at' => now(),
+
                     'updated_at' => now(),
                 ]);
 
                 return $agendamento;
             });
         } catch (QueryException $exception) {
-            $codigo = (int) (
-                $exception->errorInfo[1] ?? 0
-            );
-
-            if ($codigo === 1062) {
+            if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
                 throw ValidationException::withMessages([
-                    'data_hora' => [
-                        'Este horário já está reservado.',
-                    ],
+                    'data_hora' =>
+                        'Este horario ja esta reservado.',
                 ]);
             }
 
@@ -288,17 +357,13 @@ class AgendamentoController extends Controller
         );
     }
 
-    // NOVO: consultar o histórico de remarcações.
     public function historicoRemarcacoes(
         Request $request,
         string $id
     ) {
-        // Primeiro verifica se a consulta pertence
-        // ao veterinário autenticado.
         $agendamento = $this->consultaAutorizada($request)
             ->findOrFail($id);
 
-        // Busca somente o histórico autorizado.
         $historico = DB::table('agendamento_remarcacoes as r')
             ->join(
                 'veterinarios as v',
@@ -306,7 +371,10 @@ class AgendamentoController extends Controller
                 '=',
                 'r.veterinario_id'
             )
-            ->where('r.agendamento_id', $agendamento->id)
+            ->where(
+                'r.agendamento_id',
+                $agendamento->id
+            )
             ->where(
                 'r.veterinario_id',
                 $request->user()->getKey()
@@ -321,7 +389,32 @@ class AgendamentoController extends Controller
                 'v.nome as veterinario_nome',
             ])
             ->orderByDesc('r.id')
-            ->get();
+            ->get()
+            ->map(function ($registro) {
+                // Retorna as datas com fuso explicito.
+                $registro->data_hora_anterior =
+                    FusoHorarioAgenda::paraApi(
+                        FusoHorarioAgenda::lerBanco(
+                            $registro->data_hora_anterior
+                        )
+                    );
+
+                $registro->data_hora_nova =
+                    FusoHorarioAgenda::paraApi(
+                        FusoHorarioAgenda::lerBanco(
+                            $registro->data_hora_nova
+                        )
+                    );
+
+                $registro->created_at =
+                    FusoHorarioAgenda::paraApi(
+                        FusoHorarioAgenda::lerBanco(
+                            $registro->created_at
+                        )
+                    );
+
+                return $registro;
+            });
 
         return response()->json([
             'data' => $historico,
@@ -335,7 +428,7 @@ class AgendamentoController extends Controller
 
         return response()->json([
             'message' =>
-                'A exclusão de agendamentos ainda não está disponível.',
+                'A exclusao de agendamentos ainda nao esta disponivel.',
         ], 405);
     }
 }

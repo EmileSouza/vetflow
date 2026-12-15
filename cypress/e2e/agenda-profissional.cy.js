@@ -45,7 +45,7 @@ describe('VetFlow - Agenda profissional', () => {
         data: [
           {
             id: 71,
-            data_hora: '2026-12-10T09:30:00',
+            data_hora: '2026-12-10T12:30:00Z',
             tipo: 'Vacinação',
             status: 'confirmado',
             observacao: 'Reforço de vacina',
@@ -107,6 +107,7 @@ describe('VetFlow - Agenda profissional', () => {
       .should('not.exist')
 
     const hoje = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
       day: 'numeric',
       month: 'long'
     }).format(new Date())

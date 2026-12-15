@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Veterinario;
+use App\Services\FusoHorarioAgenda;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -55,50 +56,81 @@ class AdminDashboardController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | 2. NOVO - Agendamentos por período
+    | 2. Agendamentos por periodo
     |--------------------------------------------------------------------------
     |
-    | Consulta as datas das consultas veterinárias
-    | nos últimos 28 dias, incluindo hoje.
+    | Consulta os ultimos 28 dias, incluindo hoje,
+    | considerando o fuso horario local do VetFlow.
     |
     | Cada coluna representa sete dias.
+    | As consultas ao banco utilizam UTC.
     |
     */
 
     public function agendamentosPorPeriodo(): JsonResponse
     {
-        // Primeiro dia: 27 dias antes de hoje.
-        $hoje = now()->startOfDay();
+        // Identifica o dia atual no horario brasileiro.
+        $hoje = FusoHorarioAgenda::paraLocal(
+            now()
+        )->startOfDay();
 
         $semanas = [];
+
         $totalPeriodo = 0;
 
-        // Criar quatro grupos de sete dias.
+        // Cria quatro grupos de sete dias.
         for ($indice = 0; $indice < 4; $indice++) {
 
-            // A primeira semana começa 27 dias atrás.
+            // A primeira semana comeca 27 dias atras.
             // A quarta semana termina hoje.
-            $inicio = $hoje->copy()->subDays(
+            $inicioLocal = $hoje->copy()->subDays(
                 27 - ($indice * 7)
             );
 
-            $fim = $inicio->copy()
-                ->addDays(6)
-                ->endOfDay();
+            // Ultimo dia exibido no grafico.
+            $fimLocal = $inicioLocal
+                ->copy()
+                ->addDays(6);
 
-            // Conta somente consultas cuja data_hora
-            // pertence à semana correspondente.
+            // Limite exclusivo do periodo.
+            // Representa o inicio do dia seguinte.
+            $fimExclusivoLocal = $inicioLocal
+                ->copy()
+                ->addDays(7);
+
+            // Converte os limites locais para UTC.
+            $inicioBanco = FusoHorarioAgenda::paraBanco(
+                $inicioLocal
+            );
+
+            $fimBanco = FusoHorarioAgenda::paraBanco(
+                $fimExclusivoLocal
+            );
+
+            // Conta os agendamentos pertencentes
+            // exclusivamente ao periodo atual.
             $quantidade = DB::table('agendamentos')
-                ->whereBetween('data_hora', [
-                    $inicio->toDateTimeString(),
-                    $fim->toDateTimeString(),
-                ])
+                ->where(
+                    'data_hora',
+                    '>=',
+                    $inicioBanco
+                )
+                ->where(
+                    'data_hora',
+                    '<',
+                    $fimBanco
+                )
                 ->count();
 
+            // Os rotulos e as datas exibidas
+            // permanecem no horario local.
             $semanas[] = [
                 'rotulo' => 'Sem ' . ($indice + 1),
-                'inicio' => $inicio->toDateString(),
-                'fim' => $fim->toDateString(),
+
+                'inicio' => $inicioLocal->toDateString(),
+
+                'fim' => $fimLocal->toDateString(),
+
                 'quantidade' => $quantidade,
             ];
 
@@ -108,7 +140,9 @@ class AdminDashboardController extends Controller
         return response()->json([
             'data' => [
                 'periodo' => 'Últimos 28 dias',
+
                 'total_periodo' => $totalPeriodo,
+
                 'semanas' => $semanas,
             ],
         ]);

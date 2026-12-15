@@ -223,6 +223,10 @@ import { useAuthStore } from '../stores/auth'
 import AppSidebar from '../components/layout/AppSidebar.vue'
 import AppHeader from '../components/layout/AppHeader.vue'
 
+import {
+  partesDataHora
+} from '../utils/fusoHorarioAgenda.js'
+
 const auth = useAuthStore()
 
 const user = computed(() => auth.user)
@@ -284,22 +288,25 @@ async function carregarDashboard() {
   }
 }
 
+// Converte o instante UTC recebido da API
+// para o horário operacional do VetFlow.
+//
+// Preserva o formato visual DD/MM HH:mm.
 function formatarDataHora(valor) {
   if (!valor) {
     return 'Sem data'
   }
 
-  const encontrado = String(valor).match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
-  )
+  const partes = partesDataHora(valor)
 
-  if (!encontrado) {
+  if (!partes) {
     return 'Data inválida'
   }
 
-  const [, , mes, dia, hora, minuto] = encontrado
-
-  return `${dia}/${mes} ${hora}:${minuto}`
+  return (
+    `${partes.dia}/${partes.mes} ` +
+    `${partes.hora}:${partes.minuto}`
+  )
 }
 
 function formatarStatus(status) {

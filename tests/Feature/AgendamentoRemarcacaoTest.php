@@ -6,6 +6,7 @@ use App\Models\Agendamento;
 use App\Models\Pet;
 use App\Models\Tutor;
 use App\Models\Veterinario;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -14,26 +15,40 @@ class AgendamentoRemarcacaoTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function dataLocal(
+        int $dias,
+        int $hora
+    ): Carbon {
+        return Carbon::now('America/Sao_Paulo')
+            ->addDays($dias)
+            ->setTime($hora, 0, 0);
+    }
+
+    private function dataBanco(Carbon $data): string
+    {
+        return $data->copy()
+            ->setTimezone('UTC')
+            ->format('Y-m-d H:i:s');
+    }
+
+    private function dataFormulario(Carbon $data): string
+    {
+        return $data->format('Y-m-d\TH:i:s');
+    }
+
     // CT-REM-001
     // Reagendar e preservar o historico.
     public function test_reagenda_consulta_e_registra_historico(): void
     {
         [$vet, $pet] = $this->prepararCenario();
 
-        $dataAnterior = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $dataNova = now()
-            ->addDays(8)
-            ->setTime(15, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataAnterior = $this->dataLocal(7, 14);
+        $dataNova = $this->dataLocal(8, 15);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataAnterior,
+            'data_hora' => $this->dataBanco($dataAnterior),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
@@ -41,22 +56,24 @@ class AgendamentoRemarcacaoTest extends TestCase
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $dataNova,
+                'data_hora' => $this->dataFormulario($dataNova),
                 'motivo_remarcacao' => 'Solicitado pelo WhatsApp',
             ]
         )->assertOk();
 
         $this->assertDatabaseHas('agendamentos', [
             'id' => $agendamento->id,
-            'data_hora' => $dataNova,
+            'data_hora' => $this->dataBanco($dataNova),
             'status' => 'confirmado',
         ]);
 
         $this->assertDatabaseHas('agendamento_remarcacoes', [
             'agendamento_id' => $agendamento->id,
             'veterinario_id' => $vet->id,
-            'data_hora_anterior' => $dataAnterior,
-            'data_hora_nova' => $dataNova,
+            'data_hora_anterior' =>
+                $this->dataBanco($dataAnterior),
+            'data_hora_nova' =>
+                $this->dataBanco($dataNova),
             'motivo' => 'Solicitado pelo WhatsApp',
         ]);
     }
@@ -67,20 +84,13 @@ class AgendamentoRemarcacaoTest extends TestCase
     {
         [$vet, $pet] = $this->prepararCenario();
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $horarioOcupado = now()
-            ->addDays(8)
-            ->setTime(15, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 14);
+        $horarioOcupado = $this->dataLocal(8, 15);
 
         $consultaFifi = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' => $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
@@ -88,7 +98,7 @@ class AgendamentoRemarcacaoTest extends TestCase
         Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $horarioOcupado,
+            'data_hora' => $this->dataBanco($horarioOcupado),
             'status' => 'confirmado',
             'tipo' => 'Retorno',
         ]);
@@ -96,7 +106,9 @@ class AgendamentoRemarcacaoTest extends TestCase
         $this->patchJson(
             "/api/agendamentos/{$consultaFifi->id}",
             [
-                'data_hora' => $horarioOcupado,
+                'data_hora' =>
+                    $this->dataFormulario($horarioOcupado),
+
                 'motivo_remarcacao' => 'Solicitação do tutor',
             ]
         )
@@ -105,7 +117,7 @@ class AgendamentoRemarcacaoTest extends TestCase
 
         $this->assertDatabaseHas('agendamentos', [
             'id' => $consultaFifi->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' => $this->dataBanco($dataOriginal),
         ]);
 
         $this->assertDatabaseCount(
@@ -127,20 +139,21 @@ class AgendamentoRemarcacaoTest extends TestCase
         ];
 
         foreach ($statusBloqueados as $indice => $status) {
-            $dataOriginal = now()
-                ->addDays(7 + $indice)
-                ->setTime(14, 0, 0)
-                ->format('Y-m-d H:i:s');
+            $dataOriginal = $this->dataLocal(
+                7 + $indice,
+                14
+            );
 
-            $dataNova = now()
-                ->addDays(20 + $indice)
-                ->setTime(15, 0, 0)
-                ->format('Y-m-d H:i:s');
+            $dataNova = $this->dataLocal(
+                20 + $indice,
+                15
+            );
 
             $agendamento = Agendamento::create([
                 'veterinario_id' => $vet->id,
                 'pet_id' => $pet->id,
-                'data_hora' => $dataOriginal,
+                'data_hora' =>
+                    $this->dataBanco($dataOriginal),
                 'status' => $status,
                 'tipo' => 'Consulta',
             ]);
@@ -148,8 +161,11 @@ class AgendamentoRemarcacaoTest extends TestCase
             $this->patchJson(
                 "/api/agendamentos/{$agendamento->id}",
                 [
-                    'data_hora' => $dataNova,
-                    'motivo_remarcacao' => 'Solicitação do tutor',
+                    'data_hora' =>
+                        $this->dataFormulario($dataNova),
+
+                    'motivo_remarcacao' =>
+                        'Solicitação do tutor',
                 ]
             )
                 ->assertStatus(422)
@@ -157,7 +173,8 @@ class AgendamentoRemarcacaoTest extends TestCase
 
             $this->assertDatabaseHas('agendamentos', [
                 'id' => $agendamento->id,
-                'data_hora' => $dataOriginal,
+                'data_hora' =>
+                    $this->dataBanco($dataOriginal),
                 'status' => $status,
             ]);
         }
@@ -205,31 +222,26 @@ class AgendamentoRemarcacaoTest extends TestCase
             'tutor_id' => $outroTutor->id,
         ]);
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(10, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $dataNova = now()
-            ->addDays(8)
-            ->setTime(11, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 10);
+        $dataNova = $this->dataLocal(8, 11);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $outroVet->id,
             'pet_id' => $outroPet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
 
-        // Dr. Carlos esta autenticado.
         Sanctum::actingAs($vet);
 
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $dataNova,
+                'data_hora' =>
+                    $this->dataFormulario($dataNova),
+
                 'motivo_remarcacao' => 'Tentativa indevida',
             ]
         )->assertNotFound();
@@ -237,7 +249,8 @@ class AgendamentoRemarcacaoTest extends TestCase
         $this->assertDatabaseHas('agendamentos', [
             'id' => $agendamento->id,
             'veterinario_id' => $outroVet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
         ]);
 
         $this->assertDatabaseCount(
@@ -252,48 +265,50 @@ class AgendamentoRemarcacaoTest extends TestCase
     {
         [$vet, $pet] = $this->prepararCenario();
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $dataNova = now()
-            ->addDays(8)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 14);
+        $dataNova = $this->dataLocal(8, 14);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
 
-        // Tentativa sem informar o motivo.
+        // Tentativa sem motivo.
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $dataNova,
+                'data_hora' =>
+                    $this->dataFormulario($dataNova),
             ]
         )
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['motivo_remarcacao']);
+            ->assertJsonValidationErrors([
+                'motivo_remarcacao',
+            ]);
 
         // Tentativa com motivo em branco.
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $dataNova,
+                'data_hora' =>
+                    $this->dataFormulario($dataNova),
+
                 'motivo_remarcacao' => '   ',
             ]
         )
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['motivo_remarcacao']);
+            ->assertJsonValidationErrors([
+                'motivo_remarcacao',
+            ]);
 
         $this->assertDatabaseHas('agendamentos', [
             'id' => $agendamento->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
         ]);
 
         $this->assertDatabaseCount(
@@ -303,37 +318,50 @@ class AgendamentoRemarcacaoTest extends TestCase
     }
 
     // CT-REM-006
-    // Impedir remarcacao para a mesma data e hora.
+    // Impedir remarcacao para o mesmo instante.
     public function test_nao_registra_remarcacao_sem_alterar_horario(): void
     {
         [$vet, $pet] = $this->prepararCenario();
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 14);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
 
-        $this->patchJson(
-            "/api/agendamentos/{$agendamento->id}",
-            [
-                'data_hora' => $dataOriginal,
-                'motivo_remarcacao' => 'Sem mudança',
-            ]
-        )
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['data_hora']);
+        // Envia o mesmo instante em horario local
+        // e em UTC, verificando ambas as representacoes.
+        $formatos = [
+            $this->dataFormulario($dataOriginal),
+
+            $dataOriginal->copy()
+                ->setTimezone('UTC')
+                ->toIso8601String(),
+        ];
+
+        foreach ($formatos as $dataHora) {
+            $this->patchJson(
+                "/api/agendamentos/{$agendamento->id}",
+                [
+                    'data_hora' => $dataHora,
+                    'motivo_remarcacao' => 'Sem mudança',
+                ]
+            )
+                ->assertStatus(422)
+                ->assertJsonValidationErrors([
+                    'data_hora',
+                ]);
+        }
 
         $this->assertDatabaseHas('agendamentos', [
             'id' => $agendamento->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
         ]);
 
         $this->assertDatabaseCount(
@@ -348,59 +376,53 @@ class AgendamentoRemarcacaoTest extends TestCase
     {
         [$vet, $pet] = $this->prepararCenario();
 
-        $dataOriginal = now()
-            ->addDays(7)
-            ->setTime(14, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $primeiraData = now()
-            ->addDays(8)
-            ->setTime(15, 0, 0)
-            ->format('Y-m-d H:i:s');
-
-        $segundaData = now()
-            ->addDays(9)
-            ->setTime(16, 0, 0)
-            ->format('Y-m-d H:i:s');
+        $dataOriginal = $this->dataLocal(7, 14);
+        $primeiraData = $this->dataLocal(8, 15);
+        $segundaData = $this->dataLocal(9, 16);
 
         $agendamento = Agendamento::create([
             'veterinario_id' => $vet->id,
             'pet_id' => $pet->id,
-            'data_hora' => $dataOriginal,
+            'data_hora' =>
+                $this->dataBanco($dataOriginal),
             'status' => 'confirmado',
             'tipo' => 'Consulta',
         ]);
 
-        // Primeira remarcacao.
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $primeiraData,
+                'data_hora' =>
+                    $this->dataFormulario($primeiraData),
+
                 'motivo_remarcacao' => 'Pedido pelo WhatsApp',
             ]
         )->assertOk();
 
-        // Segunda remarcacao.
         $this->patchJson(
             "/api/agendamentos/{$agendamento->id}",
             [
-                'data_hora' => $segundaData,
+                'data_hora' =>
+                    $this->dataFormulario($segundaData),
+
                 'motivo_remarcacao' => 'Tutor pediu novo horario',
             ]
         )->assertOk();
 
-        // A consulta deve ficar na data mais recente.
         $this->assertDatabaseHas('agendamentos', [
             'id' => $agendamento->id,
-            'data_hora' => $segundaData,
+            'data_hora' =>
+                $this->dataBanco($segundaData),
         ]);
 
         // Primeiro historico.
         $this->assertDatabaseHas('agendamento_remarcacoes', [
             'agendamento_id' => $agendamento->id,
             'veterinario_id' => $vet->id,
-            'data_hora_anterior' => $dataOriginal,
-            'data_hora_nova' => $primeiraData,
+            'data_hora_anterior' =>
+                $this->dataBanco($dataOriginal),
+            'data_hora_nova' =>
+                $this->dataBanco($primeiraData),
             'motivo' => 'Pedido pelo WhatsApp',
         ]);
 
@@ -408,8 +430,10 @@ class AgendamentoRemarcacaoTest extends TestCase
         $this->assertDatabaseHas('agendamento_remarcacoes', [
             'agendamento_id' => $agendamento->id,
             'veterinario_id' => $vet->id,
-            'data_hora_anterior' => $primeiraData,
-            'data_hora_nova' => $segundaData,
+            'data_hora_anterior' =>
+                $this->dataBanco($primeiraData),
+            'data_hora_nova' =>
+                $this->dataBanco($segundaData),
             'motivo' => 'Tutor pediu novo horario',
         ]);
 
@@ -419,7 +443,6 @@ class AgendamentoRemarcacaoTest extends TestCase
         );
     }
 
-    // Cenario compartilhado pelos testes.
     private function prepararCenario(): array
     {
         $vet = Veterinario::create([

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="flex min-h-screen bg-[#F9FAFB]">
     <AppSidebar />
 
@@ -492,6 +492,16 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
 import { profissionalApi } from '../../services/profissionalApi'
 
+import {
+  FUSO_HORARIO_AGENDA,
+  interpretarDataApi,
+  partesDataHora,
+  formatarData as formatarDataAgenda,
+  formatarHora as formatarHoraAgenda,
+  montarDataHoraLocal,
+  horarioFuturo
+} from '../../utils/fusoHorarioAgenda.js'
+
 const router = useRouter()
 
 const agendamentos = ref([])
@@ -517,6 +527,24 @@ const erroHistorico = ref('')
 
 let versaoConsultaHistorico = 0
 let temporizadorSucesso = null
+let temporizadorDataAtual = null
+
+// Mantem a data do cabecalho atualizada,
+// inclusive quando a tela permanece aberta.
+const agora = ref(new Date())
+
+const formatadorCabecalho = new Intl.DateTimeFormat(
+  'pt-BR',
+  {
+    timeZone: FUSO_HORARIO_AGENDA,
+    day: 'numeric',
+    month: 'long'
+  }
+)
+
+const dataAtual = computed(() => {
+  return formatadorCabecalho.format(agora.value)
+})
 
 function limparMensagemSucesso() {
   if (temporizadorSucesso !== null) {
@@ -540,48 +568,45 @@ function mostrarMensagemSucesso(mensagem) {
 
 onBeforeUnmount(() => {
   limparMensagemSucesso()
+
   versaoConsultaHistorico++
-})
 
-const dataAtual = computed(() => {
-  return new Intl.DateTimeFormat('pt-BR', {
-    day: 'numeric',
-    month: 'long'
-  }).format(new Date())
-})
-
-function partesDataHora(valor) {
-  if (!valor) return null
-
-  const encontrado = String(valor).match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
-  )
-
-  if (!encontrado) return null
-
-  return {
-    ano: encontrado[1],
-    mes: encontrado[2],
-    dia: encontrado[3],
-    hora: encontrado[4],
-    minuto: encontrado[5]
+  if (temporizadorDataAtual !== null) {
+    clearInterval(temporizadorDataAtual)
+    temporizadorDataAtual = null
   }
-}
+})
 
+// Preserva as mensagens alternativas
+// utilizadas pelo template original.
 function formatarData(valor) {
-  const partes = partesDataHora(valor)
+  const resultado = formatarDataAgenda(valor)
 
-  if (!partes) return 'Data não informada'
-
-  return `${partes.dia}/${partes.mes}/${partes.ano}`
+  return resultado === '—'
+    ? 'Data não informada'
+    : resultado
 }
 
 function formatarHora(valor) {
-  const partes = partesDataHora(valor)
+  const resultado = formatarHoraAgenda(valor)
 
-  if (!partes) return '--:--'
+  return resultado === '—'
+    ? '--:--'
+    : resultado
+}
 
-  return `${partes.hora}:${partes.minuto}`
+// Ordena os agendamentos pelo instante real,
+// independentemente do formato ISO recebido.
+function compararAgendamentos(a, b) {
+  const dataA = interpretarDataApi(a.data_hora)
+  const dataB = interpretarDataApi(b.data_hora)
+
+  // Datas invalidas ficam no final da listagem.
+  if (!dataA && !dataB) return 0
+  if (!dataA) return 1
+  if (!dataB) return -1
+
+  return dataA.getTime() - dataB.getTime()
 }
 
 function nomeStatus(status) {
@@ -696,21 +721,27 @@ function abrirReagendamento(agendamento) {
     return
   }
 
-  const partes = partesDataHora(agendamento.data_hora)
+  // Converte a data UTC da API para
+  // o horario brasileiro antes de preencher.
+  const partes = partesDataHora(
+    agendamento.data_hora
+  )
 
   if (!partes) {
     erro.value =
       'Não foi possível identificar a data deste agendamento.'
+
     return
   }
 
   limparMensagemSucesso()
+
   erroReagendamento.value = ''
   reagendamentoId.value = agendamento.id
 
   Object.assign(formReagendamento, {
-    data: `${partes.ano}-${partes.mes}-${partes.dia}`,
-    hora: `${partes.hora}:${partes.minuto}`,
+    data: partes.data,
+    hora: partes.horario,
     motivo: ''
   })
 }
@@ -722,25 +753,32 @@ async function salvarReagendamento(agendamento) {
 
   const motivo = formReagendamento.motivo.trim()
 
-  const dataHora =
-    `${formReagendamento.data}T${formReagendamento.hora}:00`
+  // Monta a data local sem depender
+  // do fuso horario do navegador.
+  const dataHora = montarDataHoraLocal(
+    formReagendamento.data,
+    formReagendamento.hora
+  )
 
-  const dataEscolhida = new Date(dataHora)
-
+  // Valida a data e compara com
+  // o horario atual brasileiro.
   if (
-    !formReagendamento.data ||
-    !formReagendamento.hora ||
-    Number.isNaN(dataEscolhida.getTime()) ||
-    dataEscolhida.getTime() <= Date.now()
+    !dataHora ||
+    !horarioFuturo(
+      formReagendamento.data,
+      formReagendamento.hora
+    )
   ) {
     erroReagendamento.value =
       'Informe uma data e um horário futuros válidos.'
+
     return
   }
 
   if (motivo.length < 3 || motivo.length > 500) {
     erroReagendamento.value =
       'Informe um motivo de 3 a 500 caracteres.'
+
     return
   }
 
@@ -791,7 +829,9 @@ async function carregarAgendamentos() {
   versaoConsultaHistorico++
 
   try {
-    const resultado = await profissionalApi('agendamentos')
+    const resultado = await profissionalApi(
+      'agendamentos'
+    )
 
     if (!Array.isArray(resultado?.data)) {
       throw new Error(
@@ -799,12 +839,10 @@ async function carregarAgendamentos() {
       )
     }
 
-    agendamentos.value = [...resultado.data].sort(
-      (a, b) =>
-        String(a.data_hora).localeCompare(
-          String(b.data_hora)
-        )
-    )
+    agendamentos.value = [
+      ...resultado.data
+    ].sort(compararAgendamentos)
+
   } catch (error) {
     agendamentos.value = []
 
@@ -816,5 +854,14 @@ async function carregarAgendamentos() {
   }
 }
 
-onMounted(carregarAgendamentos)
+onMounted(() => {
+  agora.value = new Date()
+
+  // Atualiza o cabecalho a cada minuto.
+  temporizadorDataAtual = setInterval(() => {
+    agora.value = new Date()
+  }, 60000)
+
+  carregarAgendamentos()
+})
 </script>

@@ -1,4 +1,3 @@
-
 <template>
   <div class="flex min-h-screen bg-[#F9FAFB]">
     <AppSidebar />
@@ -86,6 +85,11 @@
                 />
               </label>
 
+              <p class="text-xs text-slate-500 md:col-span-2">
+                Os horários seguem o horário de Brasília
+                (America/Sao_Paulo).
+              </p>
+
               <label class="text-sm font-medium">
                 Tipo de atendimento
                 <select v-model="form.tipo" class="campo mt-2">
@@ -147,6 +151,11 @@ import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
 import { profissionalApi } from '../../services/profissionalApi'
 
+import {
+  montarDataHoraLocal,
+  horarioFuturo
+} from '../../utils/fusoHorarioAgenda.js'
+
 const router = useRouter()
 
 const pets = ref([])
@@ -177,36 +186,56 @@ async function carregarPets() {
     const resultado = await profissionalApi('pets')
 
     if (!Array.isArray(resultado?.data)) {
-      throw new Error('A API retornou uma listagem inválida.')
+      throw new Error(
+        'A API retornou uma listagem inválida.'
+      )
     }
 
     pets.value = resultado.data
   } catch (error) {
     pets.value = []
-    erro.value = error.message
+
+    erro.value =
+      error?.message ||
+      'Não foi possível carregar os pets.'
   } finally {
     carregando.value = false
   }
 }
 
 async function salvar() {
-  if (salvando.value) return
+  // Impede envios duplicados ou durante o carregamento.
+  if (salvando.value || carregando.value) return
 
   erro.value = ''
 
+  // Valida os campos obrigatórios.
   if (!form.pet_id || !form.data || !form.hora) {
     erro.value = 'Preencha o pet, a data e o horário.'
     return
   }
 
-  const dataHora = `${form.data}T${form.hora}:00`
+  // Confirma que o pet selecionado existe na listagem.
+  if (!petSelecionado.value) {
+    erro.value = 'Selecione um pet válido.'
+    return
+  }
 
-  if (Number.isNaN(new Date(dataHora).getTime())) {
+  // Monta a data no formato local esperado pelo Laravel.
+  // Não depende do fuso horário do navegador.
+  const dataHora = montarDataHoraLocal(
+    form.data,
+    form.hora
+  )
+
+  // Rejeita datas e horários inexistentes.
+  if (!dataHora) {
     erro.value = 'Informe uma data e um horário válidos.'
     return
   }
 
-  if (new Date(dataHora).getTime() <= Date.now()) {
+  // Valida o horário futuro considerando America/Sao_Paulo.
+  if (!horarioFuturo(form.data, form.hora)) {
     erro.value = 'Escolha um horário futuro.'
     return
   }
@@ -229,7 +258,9 @@ async function salvar() {
     // confirma que o registro foi criado.
     await router.push('/agenda')
   } catch (error) {
-    erro.value = error.message
+    erro.value =
+      error?.message ||
+      'Não foi possível salvar o agendamento.'
   } finally {
     salvando.value = false
   }
