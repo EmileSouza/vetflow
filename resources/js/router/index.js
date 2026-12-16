@@ -34,6 +34,9 @@ import PetDetailView from '../views/pets/PetDetailView.vue'
 import AgendaView from '../views/agenda/AgendaView.vue'
 import AppointmentFormView from '../views/agenda/AppointmentFormView.vue'
 
+// Disponibilidade
+import DisponibilidadeView from '../views/disponibilidade/DisponibilidadeView.vue'
+
 // Prontuários
 import ProntuarioView from '../views/prontuarios/ProntuarioView.vue'
 
@@ -166,6 +169,13 @@ const routes = [
     meta: { requiresAuth: true }
   },
 
+  // Disponibilidade profissional
+  {
+    path: '/disponibilidade',
+    name: 'Disponibilidade',
+    component: DisponibilidadeView,
+    meta: { requiresAuth: true }
+  },
   // Prontuários
   {
     path: '/prontuarios',

@@ -173,6 +173,11 @@ const menu = [
     to: '/agenda'
   },
   {
+    label: 'Disponibilidade',
+    icone: '🕒',
+    to: '/disponibilidade'
+  },
+  {
     label: 'Prontuários',
     icone: '📋',
     to: '/prontuarios'
