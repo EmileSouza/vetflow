@@ -112,7 +112,8 @@ describe('VetFlow - Navegacao do menu profissional', () => {
       .should('have.attr', 'aria-expanded', 'false')
 
     // Navegar usando o cabecalho
-    cy.contains('button', '+ Novo agendamento')
+    cy.contains('[data-cy="header-primary-action"]',
+         'Novo agendamento')
       .click()
 
     cy.wait('@pets')

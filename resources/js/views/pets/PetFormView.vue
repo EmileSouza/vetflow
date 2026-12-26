@@ -1,12 +1,12 @@
 <template>
-  <div class="flex min-h-screen bg-[#F9FAFB]">
+  <div class="pet-clinical-layout flex min-h-screen">
     <AppSidebar />
 
     <main class="min-w-0 flex-1">
       <AppHeader title="Cadastrar pet" />
 
       <div class="p-6">
-        <div class="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="pet-form-card mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 class="mb-2 text-xl font-semibold">
             Dados do animal
           </h2>
@@ -54,8 +54,8 @@
                     class="h-full w-full object-cover"
                   />
 
-                  <span v-else class="text-6xl" aria-hidden="true">
-                    🐾
+                  <span v-else class="pet-photo-placeholder" aria-hidden="true">
+                    <AppIcon name="paw" :size="60" />
                   </span>
                 </div>
 
@@ -98,24 +98,38 @@
                   />
                 </label>
 
-                <label class="text-sm font-medium">
-                  Espécie *
-                  <select v-model="form.especie" required class="campo mt-2">
-                    <option value="Cachorro">Cachorro</option>
-                    <option value="Gato">Gato</option>
-                    <option value="Outro">Outro</option>
-                  </select>
-                </label>
+                <div class="text-sm font-medium">
+                  <label for="pet-especie">
+                    Espécie *
+                  </label>
 
-                <label class="text-sm font-medium">
-                  Raça
-                  <input
-                    v-model.trim="form.raca"
-                    maxlength="255"
-                    class="campo mt-2"
-                    placeholder="Ex.: Shih Tzu"
+                  <AppCombobox
+                    id="pet-especie"
+                    v-model="form.especie"
+                    :options="sugestoesEspecies"
+                    placeholder="Digite ou selecione"
+                    label="Espécie"
+                    data-cy="pet-especie"
+                    class="mt-2"
+                    required
                   />
-                </label>
+                </div>
+
+                <div class="text-sm font-medium">
+                  <label for="pet-raca">
+                    Raça
+                  </label>
+
+                  <AppCombobox
+                    id="pet-raca"
+                    v-model="form.raca"
+                    :options="sugestoesRacas(form.especie)"
+                    placeholder="Digite ou selecione"
+                    label="Raça"
+                    data-cy="pet-raca"
+                    class="mt-2"
+                  />
+                </div>
 
                 <label class="text-sm font-medium">
                   Data de nascimento
@@ -126,28 +140,32 @@
                   />
                 </label>
 
-                <label class="text-sm font-medium">
-                  Tutor *
-                  <select
-                    v-model="form.tutor_id"
-                    required
-                    class="campo mt-2"
-                  >
-                    <option value="">Selecione um tutor</option>
+                <div class="text-sm font-medium">
+                  <label for="pet-tutor">
+                    Tutor responsável *
+                  </label>
 
-                    <option
-                      v-for="tutor in tutores"
-                      :key="tutor.id"
-                      :value="String(tutor.id)"
-                    >
-                      {{ tutor.nome }}
-                    </option>
-                  </select>
-                </label>
+                  <AppTutorSelect
+                    id="pet-tutor"
+                    v-model="form.tutor_id"
+                    :tutores="tutores"
+                    :disabled="carregandoTutores || salvando"
+                    data-cy="pet-tutor"
+                    class="mt-2"
+                    required
+                  />
+                </div>
               </div>
             </div>
 
-            <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+            <AppPerfilClinicoPet
+              v-model="form.clinico"
+              :disabled="salvando"
+              :erros="errosClinicos"
+              @limpar-erro="campo => delete errosClinicos[campo]"
+            />
+
+            <div class="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
               <RouterLink
                 to="/pets"
                 class="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold"
@@ -171,19 +189,37 @@
 </template>
 
 <script setup>
+import AppCombobox from '../../components/common/AppCombobox.vue'
+import AppTutorSelect from '../../components/common/AppTutorSelect.vue'
+import AppIcon from '../../components/common/AppIcon.vue'
+import AppPerfilClinicoPet from '../../components/common/AppPerfilClinicoPet.vue'
+
+import {
+  criarPerfilClinico,
+  anexarPerfilClinico,
+  extrairErrosClinicos,
+  erroGeralPerfilClinico
+} from '../../utils/perfilClinicoPet'
+
+import {
+  sugestoesEspecies,
+  sugestoesRacas
+} from '../../utils/catalogoPets.js'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
 import { profissionalApi } from '../../services/profissionalApi'
 
 const router = useRouter()
+const route = useRoute()
 
 const tutores = ref([])
 const carregandoTutores = ref(true)
 const salvando = ref(false)
 const erro = ref('')
+const errosClinicos = ref({})
 const foto = ref(null)
 const fotoPreview = ref('')
 
@@ -192,7 +228,8 @@ const form = reactive({
   especie: 'Cachorro',
   raca: '',
   data_nascimento: '',
-  tutor_id: ''
+  tutor_id: '',
+  clinico: criarPerfilClinico()
 })
 
 function limparPreview() {
@@ -236,6 +273,7 @@ function selecionarFoto(evento) {
 
 async function carregarTutores() {
   carregandoTutores.value = true
+  erro.value = ''
 
   try {
     const resultado = await profissionalApi('tutores')
@@ -245,9 +283,33 @@ async function carregarTutores() {
     }
 
     tutores.value = resultado.data
+
+    const tutorId = route.query.tutor_id
+
+    if (typeof tutorId === 'string') {
+      const tutorEncontrado = tutores.value.find(
+        (tutor) => String(tutor.id) === tutorId
+      )
+
+      if (tutorEncontrado) {
+        form.tutor_id = String(tutorEncontrado.id)
+      } else {
+        form.tutor_id = ''
+
+        erro.value =
+          'O tutor informado não está disponível. Selecione um dos seus tutores.'
+      }
+    } else if (tutorId !== undefined) {
+      form.tutor_id = ''
+      erro.value = 'Selecione um tutor válido.'
+    }
   } catch (error) {
-    erro.value = error.message
+    erro.value =
+      error?.message ||
+      'Não foi possível carregar os tutores.'
+
     tutores.value = []
+    form.tutor_id = ''
   } finally {
     carregandoTutores.value = false
   }
@@ -263,6 +325,17 @@ async function salvar() {
     return
   }
 
+  const tutorValido = tutores.value.some(
+    (tutor) =>
+      String(tutor.id) === String(form.tutor_id)
+  )
+
+  if (!tutorValido) {
+    erro.value = 'Selecione um tutor válido da sua conta.'
+    return
+  }
+
+  errosClinicos.value = {}
   salvando.value = true
 
   try {
@@ -271,6 +344,8 @@ async function salvar() {
     dados.append('nome', form.nome.trim())
     dados.append('especie', form.especie)
     dados.append('tutor_id', form.tutor_id)
+
+    anexarPerfilClinico(dados, form.clinico)
 
     if (form.raca.trim()) {
       dados.append('raca', form.raca.trim())
@@ -291,7 +366,8 @@ async function salvar() {
 
     await router.push('/pets')
   } catch (error) {
-    erro.value = error.message
+    errosClinicos.value = extrairErrosClinicos(error)
+    erro.value = erroGeralPerfilClinico(error)
   } finally {
     salvando.value = false
   }
@@ -317,4 +393,45 @@ onUnmounted(limparPreview)
   border-color: #10b981;
   box-shadow: 0 0 0 3px #d1fae5;
 }
+
+/* Identidade Esmeralda */
+
+.pet-form-card {
+  background: var(--vf-surface);
+  border-color: var(--vf-border);
+  color: var(--vf-text);
+}
+
+.pet-photo-placeholder {
+  color: var(--vf-primary);
+}
+
+.campo {
+  background: var(--vf-surface);
+  color: var(--vf-text);
+  border-color: var(--vf-border);
+}
+
+:global(.vf-professional[data-theme="dark"] .pet-photo-placeholder) {
+  color: #6ee7b7;
+}
+
+@media (max-width: 767px) {
+  .pet-form-card {
+    padding: 18px;
+  }
+}
+
+
+.pet-clinical-layout,
+.pet-clinical-layout > main {
+  background: var(--vf-surface) !important;
+  background: color-mix(
+    in srgb,
+    var(--vf-surface) 96%,
+    #000000 4%
+  ) !important;
+  color: var(--vf-text);
+}
+
 </style>

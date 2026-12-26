@@ -40,6 +40,17 @@ describe('VetFlow - Meu Perfil profissional', () => {
       statusCode: 200,
       body: { veterinario }
     }).as('buscarPerfil')
+
+    cy.intercept('GET', '**/api/meu-perfil', {
+      statusCode: 200,
+      body: {
+        data: {
+          ...veterinario,
+          crmv_uf: 'MG',
+          foto_publica_url: null
+        }
+      }
+    }).as('perfilCompleto')
   }
 
   it('PERFIL-001: mostra os dados reais da conta autenticada', () => {
@@ -52,14 +63,16 @@ describe('VetFlow - Meu Perfil profissional', () => {
     })
 
     cy.wait('@buscarPerfil')
+    cy.wait('@perfilCompleto')
 
     cy.contains('Meu perfil profissional').should('be.visible')
-    cy.contains('Lucas Henrique Martins').should('be.visible')
-    cy.contains('CRMV-MG-12345').should('be.visible')
-    cy.contains('Clínica de pequenos animais').should('be.visible')
-    cy.contains('lucas.qa@example.test').should('be.visible')
-    cy.contains('Ibirité/MG').should('be.visible')
-    cy.contains('E-mail confirmado').should('be.visible')
+    cy.get('[data-cy="perfil-nome"]').should('have.value', lucas.nome)
+    cy.get('[data-cy="perfil-crmv"]').should('have.value', lucas.crmv).and('have.attr', 'readonly')
+    cy.get('[data-cy="perfil-especialidade"]').should('have.value', lucas.especialidade)
+    cy.get('[data-cy="perfil-email"]').should('have.value', lucas.email).and('have.attr', 'readonly')
+    cy.get('[data-cy="perfil-cidade"]').should('have.value', lucas.cidade)
+    cy.get('[data-cy="perfil-uf"]').should('have.value', lucas.uf)
+    cy.contains('strong.selo', /^Confirmado$/).should('be.visible')
   })
 
   it('PERFIL-002: não revela dados da conta anterior', () => {
@@ -72,13 +85,14 @@ describe('VetFlow - Meu Perfil profissional', () => {
     })
 
     cy.wait('@buscarPerfil')
+    cy.wait('@perfilCompleto')
 
-    cy.contains('Camila Oliveira').should('be.visible')
-    cy.contains('CRMV-MG-98765').should('be.visible')
+    cy.get('[data-cy="perfil-nome"]').should('have.value', camila.nome)
+    cy.get('[data-cy="perfil-crmv"]').should('have.value', camila.crmv)
 
     cy.contains('Lucas Henrique Martins').should('not.exist')
-    cy.contains('CRMV-MG-12345').should('not.exist')
-    cy.contains('lucas.qa@example.test').should('not.exist')
+    cy.get('[data-cy="perfil-crmv"]').should('not.have.value', lucas.crmv)
+    cy.get('[data-cy="perfil-email"]').should('have.value', camila.email).and('not.have.value', lucas.email)
   })
 
   it('PERFIL-003: visitante não acessa Meu Perfil', () => {

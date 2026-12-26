@@ -6,6 +6,7 @@ use App\Models\Agendamento;
 use App\Services\FusoHorarioAgenda;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DashboardProfissionalController extends Controller
 {
@@ -13,9 +14,8 @@ class DashboardProfissionalController extends Controller
     {
         $veterinarioId = $request->user()->getKey();
 
-        // A consulta base exige duas condicoes:
-        // 1. O agendamento pertence ao veterinario.
-        // 2. O tutor do pet tambem pertence a ele.
+        // Garante que o agendamento e o tutor
+        // pertencem ao veterinario autenticado.
         $agendamentos = Agendamento::query()
             ->where('veterinario_id', $veterinarioId)
             ->whereHas(
@@ -31,27 +31,36 @@ class DashboardProfissionalController extends Controller
             ->distinct()
             ->count('pet_id');
 
-        // Total de agendamentos do profissional.
+        // Total historico de agendamentos.
         $agendamentosTotal = (clone $agendamentos)
             ->count();
 
-        // Usa a mesma referencia de tempo em todo
-        // o processamento do Dashboard.
+        // Referencia unica de tempo.
         $agora = now();
 
-        // Calcula os limites do dia brasileiro
-        // e converte ambos para UTC.
+        // Limites do dia operacional brasileiro em UTC.
         [$inicioHoje, $fimHoje] =
             FusoHorarioAgenda::limitesDia($agora);
 
-        // Conta agendamentos concluidos cuja data
-        // pertence ao dia local do veterinario.
-        $atendimentosHoje = (clone $agendamentos)
+        // Consulta base dos atendimentos do dia.
+        $agendamentosHoje = (clone $agendamentos)
             ->where('data_hora', '>=', $inicioHoje)
-            ->where('data_hora', '<', $fimHoje)
+            ->where('data_hora', '<', $fimHoje);
+
+        // Consultas concluidas hoje.
+        $atendimentosHoje = (clone $agendamentosHoje)
             ->whereIn('status', [
                 'concluído',
                 'concluido',
+            ])
+            ->count();
+
+        // Consultas do dia ainda pendentes
+        // ou confirmadas.
+        $agendamentosAtivosHoje = (clone $agendamentosHoje)
+            ->whereIn('status', [
+                'pendente',
+                'confirmado',
             ])
             ->count();
 
@@ -63,7 +72,7 @@ class DashboardProfissionalController extends Controller
         // Busca os proximos cinco atendimentos ativos.
         $proximosAgendamentos = (clone $agendamentos)
             ->with([
-                'pet:id,nome,tutor_id',
+                'pet:id,nome,especie,tutor_id,foto_url',
                 'pet.tutor:id,nome,veterinario_id',
             ])
             ->where(
@@ -80,24 +89,38 @@ class DashboardProfissionalController extends Controller
             ->limit(5)
             ->get()
             ->map(function (Agendamento $agendamento) {
+                $pet = $agendamento->pet;
+
                 return [
                     'id' => $agendamento->id,
 
-                    // Retorna a data em UTC
-                    // com fuso horario explicito.
+                    // Data UTC com fuso explicito.
                     'data_hora' =>
                         FusoHorarioAgenda::paraApi(
                             $agendamento->data_hora
                         ),
 
-                    'pet_nome' =>
-                        $agendamento->pet?->nome,
+                    'pet_id' => $pet?->id,
+
+                    'pet_nome' => $pet?->nome,
+
+                    'pet_especie' => $pet?->especie,
+
+                    // Utiliza o mesmo armazenamento
+                    // publico utilizado pelo PetController.
+                    'pet_foto_publica_url' =>
+                        $pet?->foto_url
+                            ? Storage::disk('public')->url(
+                                $pet->foto_url
+                            )
+                            : null,
 
                     'tutor_nome' =>
-                        $agendamento->pet?->tutor?->nome,
+                        $pet?->tutor?->nome,
 
-                    'status' =>
-                        $agendamento->status,
+                    'tipo' => $agendamento->tipo,
+
+                    'status' => $agendamento->status,
                 ];
             })
             ->values()
@@ -113,6 +136,9 @@ class DashboardProfissionalController extends Controller
 
                 'atendimentos_hoje' =>
                     $atendimentosHoje,
+
+                'agendamentos_ativos_hoje' =>
+                    $agendamentosAtivosHoje,
 
                 'proximos_agendamentos' =>
                     $proximosAgendamentos,

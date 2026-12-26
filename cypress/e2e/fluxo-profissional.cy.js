@@ -405,7 +405,9 @@ describe('VetFlow - Autenticação profissional', () => {
 
     cy.wait('@carregarDashboard')
 
-    cy.contains('button', '+ Novo tutor').click()
+    cy.contains( '[data-cy="header-primary-action"]',
+     'Novo tutor'
+    ).click()
 
     cy.url().should('include', '/tutores/novo')
   })

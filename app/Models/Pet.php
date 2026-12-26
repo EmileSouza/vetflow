@@ -18,10 +18,24 @@ class Pet extends Model
         'data_nascimento',
         'tutor_id',
         'foto_url',
+        'sexo',
+        'castrado',
+        'peso_inicial_kg',
+        'peso_inicial_data',
+        'alergias',
+        'contraindicacoes',
+        'restricoes_clinicas',
+        'doencas_cronicas',
+        'medicamentos_em_uso',
+        'historico_cirurgico',
+        'observacoes_clinicas',
     ];
 
     protected $casts = [
         'data_nascimento' => 'date:Y-m-d',
+        'castrado' => 'boolean',
+        'peso_inicial_kg' => 'decimal:2',
+        'peso_inicial_data' => 'date:Y-m-d',
     ];
 
     public function tutor()

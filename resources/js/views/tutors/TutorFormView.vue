@@ -5,23 +5,43 @@
     <main class="min-w-0 flex-1">
       <AppHeader title="Cadastrar tutor" />
 
-      <div class="p-6">
-        <div
-          class="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          <h2 class="mb-2 text-xl font-semibold text-slate-900">
-            Dados do tutor
-          </h2>
+      <div class="registration-content">
+        <div class="registration-panel">
 
-          <p class="mb-6 text-sm text-slate-500">
-            O cadastro ficará associado à sua conta profissional.
-          </p>
+          <div class="registration-header">
+            <div class="registration-header-icon">
+              <AppIcon name="users" :size="30" />
+            </div>
+
+            <div>
+              <h2 class="registration-title">
+                Dados do tutor
+              </h2>
+
+              <p class="registration-description">
+                Cadastre o responsável pelos seus pacientes.
+              </p>
+            </div>
+          </div>
 
           <form
-            class="space-y-6"
+            class="registration-form space-y-6"
             novalidate
             @submit.prevent="salvar"
           >
+            <section class="form-section">
+
+              <div class="section-heading">
+                <div class="section-icon">
+                  <AppIcon name="user" :size="21" />
+                </div>
+
+                <div>
+                  <h3>Dados pessoais</h3>
+                  <p>Informações de identificação e contato.</p>
+                </div>
+              </div>
+
             <!-- NOME -->
             <div>
               <label
@@ -191,15 +211,23 @@
               </p>
             </div>
 
-            <!-- ENDERECO -->
-            <div class="border-t border-slate-200 pt-6">
-              <h3 class="text-lg font-semibold text-slate-900">
-                Endereço do tutor
-              </h3>
+            </section>
 
-              <p class="mb-5 mt-1 text-sm text-slate-500">
-                Digite o CEP para preencher automaticamente o endereço.
-              </p>
+            <!-- ENDERECO -->
+            <div class="form-section">
+              <div class="section-heading">
+                <div class="section-icon">
+                  <AppIcon name="globe" :size="21" />
+                </div>
+
+                <div>
+                  <h3>Endereço do tutor</h3>
+
+                  <p>
+                    Digite o CEP para preencher automaticamente o endereço.
+                  </p>
+                </div>
+              </div>
 
               <!-- CEP -->
               <div class="mb-5 flex flex-wrap items-end gap-3">
@@ -242,7 +270,7 @@
                 <button
                   type="button"
                   :disabled="buscandoCep"
-                  class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  class="registration-secondary"
                   @click="buscarCep"
                 >
                   {{ buscandoCep ? 'Buscando...' : 'Buscar CEP' }}
@@ -410,11 +438,11 @@
 
             <!-- ACOES -->
             <div
-              class="flex justify-end gap-3 border-t border-slate-100 pt-5"
+              class="registration-actions"
             >
               <RouterLink
                 to="/tutores"
-                class="rounded-lg border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700"
+                class="registration-secondary"
               >
                 Cancelar
               </RouterLink>
@@ -422,7 +450,7 @@
               <button
                 type="submit"
                 :disabled="salvando || buscandoCep"
-                class="rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                class="registration-primary"
               >
                 {{ salvando ? 'Salvando...' : 'Salvar tutor' }}
               </button>
@@ -440,6 +468,7 @@ import { useRouter } from 'vue-router'
 
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
+import AppIcon from '../../components/common/AppIcon.vue'
 import { profissionalApi } from '../../services/profissionalApi'
 
 import {
@@ -823,41 +852,304 @@ async function salvar() {
 </script>
 
 <style scoped>
-.campo {
+.registration-content {
+  padding: 28px;
+}
+
+.registration-panel {
   width: 100%;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.75rem;
-  background: #f8fafc;
-  padding: 0.75rem 1rem;
-  color: #0f172a;
+  max-width: 940px;
+  margin: 0 auto;
+}
+
+/* Apresentacao */
+
+.registration-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.registration-header-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 64px;
+  height: 64px;
+
+  color: var(--vf-success);
+  background: var(--vf-primary-light);
+
+  border-radius: var(--vf-radius-lg);
+}
+
+.registration-title {
+  color: var(--vf-text);
+
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+
+.registration-description {
+  margin-top: 5px;
+
+  color: var(--vf-text-muted);
+
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Sections */
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  padding: 26px;
+
+  color: var(--vf-text);
+  background: var(--vf-surface);
+
+  border: 1px solid var(--vf-border);
+  border-radius: var(--vf-radius-lg);
+
+  box-shadow: var(--vf-shadow-sm);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding-bottom: 18px;
+
+  border-bottom: 1px solid var(--vf-border);
+}
+
+.section-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 44px;
+  height: 44px;
+
+  color: var(--vf-success);
+  background: var(--vf-primary-light);
+
+  border-radius: var(--vf-radius-md);
+}
+
+.section-heading h3 {
+  color: var(--vf-text);
+
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.section-heading p {
+  margin-top: 4px;
+
+  color: var(--vf-text-muted);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Formulario */
+
+.registration-form label {
+  color: var(--vf-text-secondary);
+
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.campo {
+  display: block;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 12px 14px;
+
+  color: var(--vf-text);
+  background: var(--vf-input-bg);
+
+  border: 1px solid var(--vf-border);
+  border-radius: var(--vf-radius-sm);
+
+  font-size: 14px;
+
   outline: none;
+
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--vf-transition),
+    box-shadow var(--vf-transition);
+}
+
+.campo::placeholder {
+  color: var(--vf-text-muted);
 }
 
 .campo:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px #d1fae5;
+  border-color: var(--vf-focus);
+
+  box-shadow: 0 0 0 3px var(--vf-primary-light);
 }
 
-/* Destaque visual dos campos invalidos. */
-.campo.campo-invalido {
-  border: 2px solid #dc2626;
-  background-color: #fffafa;
+textarea.campo {
+  resize: vertical;
 }
 
-/* O campo continua vermelho mesmo com foco. */
-.campo.campo-invalido:focus {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 3px #fee2e2;
+/* Validacao */
+
+.campo.campo-invalido[aria-invalid="true"] {
+  border: 2px solid var(--vf-form-error-border, #dc2626);
+
+  background-color: var(--vf-form-error-bg, #fffafa);
+}
+
+.campo.campo-invalido[aria-invalid="true"]:focus {
+  border-color: var(--vf-form-error-border, #dc2626);
+
+  box-shadow: 0 0 0 3px var(--vf-danger-bg);
 }
 
 .mensagem-erro {
-  margin-top: 0.375rem;
-  color: #b91c1c;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
+  margin-top: 6px;
+
+  color: var(--vf-form-error-text, #b91c1c);
+
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1.5;
+}
+
+:global(.vf-professional[data-theme="dark"]) {
+  --vf-form-error-border: #fca5a5;
+  --vf-form-error-bg: #450a0a;
+  --vf-form-error-text: #fca5a5;
+}
+
+/* Acoes */
+
+.registration-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.registration-primary,
+.registration-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 12px 20px;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  border: 1px solid transparent;
+  border-radius: var(--vf-radius-sm);
+
+  text-decoration: none;
+
+  transition:
+    background-color var(--vf-transition),
+    border-color var(--vf-transition);
+}
+
+.registration-primary {
+  color: #ffffff;
+  background: var(--vf-primary);
+}
+
+.registration-primary:hover:not(:disabled) {
+  background: var(--vf-primary-hover);
+}
+
+.registration-secondary {
+  color: var(--vf-text-secondary);
+  background: var(--vf-surface);
+  border-color: var(--vf-border);
+}
+
+.registration-secondary:hover:not(:disabled) {
+  background: var(--vf-surface-soft);
+}
+
+.registration-primary:disabled,
+.registration-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.registration-primary:focus-visible,
+.registration-secondary:focus-visible {
+  outline: 2px solid var(--vf-focus);
+  outline-offset: 3px;
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+  .registration-content {
+    padding: 16px;
+  }
+
+  .registration-title {
+    font-size: 23px;
+  }
+
+  .registration-header-icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .form-section {
+    padding: 18px;
+    gap: 16px;
+  }
+
+  .section-heading h3 {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .registration-actions > * {
+    flex: 1;
+  }
+
+  .registration-header {
+    align-items: flex-start;
+  }
+
+  .form-section {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campo,
+  .registration-primary,
+  .registration-secondary {
+    transition: none;
+  }
 }
 </style>

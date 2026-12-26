@@ -9,6 +9,7 @@ use App\Models\Veterinario;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ProntuarioController extends Controller
@@ -133,12 +134,31 @@ class ProntuarioController extends Controller
     /**
      * Carrega pet e tutor no retorno da API.
      */
+    private function apresentarFoto(
+        Prontuario $prontuario
+    ): Prontuario {
+        if ($prontuario->pet) {
+            $prontuario->pet->setAttribute(
+                'foto_publica_url',
+                $prontuario->pet->foto_url
+                    ? Storage::disk('public')->url(
+                        $prontuario->pet->foto_url
+                    )
+                    : null
+            );
+        }
+
+        return $prontuario;
+    }
+
     private function carregarDados(Prontuario $prontuario)
     {
-        return $prontuario->load([
-            'pet:id,nome,tutor_id',
+        $prontuario->load([
+            'pet:id,nome,tutor_id,especie,raca,foto_url',
             'pet.tutor:id,nome,veterinario_id',
         ]);
+
+        return $this->apresentarFoto($prontuario);
     }
 
     /**
@@ -148,12 +168,16 @@ class ProntuarioController extends Controller
     {
         $registros = $this->consultaAutorizada($request)
             ->with([
-                'pet:id,nome,tutor_id',
+                'pet:id,nome,tutor_id,especie,raca,foto_url',
                 'pet.tutor:id,nome,veterinario_id',
             ])
             ->orderByDesc('data_consulta')
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->map(
+                fn (Prontuario $registro) =>
+                    $this->apresentarFoto($registro)
+            );
 
         return response()->json([
             'data' => $registros,
@@ -197,12 +221,14 @@ class ProntuarioController extends Controller
     {
         $prontuario = $this->consultaAutorizada($request)
             ->with([
-                'pet:id,nome,tutor_id',
+                'pet:id,nome,tutor_id,especie,raca,foto_url',
                 'pet.tutor:id,nome,veterinario_id',
             ])
             ->findOrFail($id);
 
-        return response()->json($prontuario);
+        return response()->json(
+            $this->apresentarFoto($prontuario)
+        );
     }
 
     /**
@@ -219,13 +245,15 @@ class ProntuarioController extends Controller
         $prontuario = $this->consultaAutorizada($request)
             ->where('agendamento_id', $agendamento->id)
             ->with([
-                'pet:id,nome,tutor_id',
+                'pet:id,nome,tutor_id,especie,raca,foto_url',
                 'pet.tutor:id,nome,veterinario_id',
             ])
             ->first();
 
         return response()->json([
-            'data' => $prontuario,
+            'data' => $prontuario
+                ? $this->apresentarFoto($prontuario)
+                : null,
         ]);
     }
 

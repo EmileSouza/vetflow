@@ -65,6 +65,31 @@ describe('VetFlow - Refinamento do Prontuario', () => {
       body: { veterinario }
     }).as('sessao')
 
+    cy.intercept('GET', '**/api/pets/10', {
+      statusCode: 200,
+      body: {
+        ...thor.pet,
+        tutor_id: 20,
+        especie: 'Cachorro',
+        raca: 'Golden Retriever',
+        sexo: 'macho',
+        castrado: false,
+        foto_url: null,
+        foto_publica_url: null,
+        data_nascimento: '2023-05-12',
+        peso_inicial_kg: '10.50',
+        peso_inicial_data: '2026-12-01',
+        alergias: 'Nenhuma conhecida',
+        contraindicacoes: 'Não informado',
+        restricoes_clinicas: 'Não informado',
+        doencas_cronicas: 'Nenhuma conhecida',
+        medicamentos_em_uso: 'Nenhum conhecido',
+        historico_cirurgico: 'Não informado',
+        observacoes_clinicas: 'Paciente fictício',
+        consultas_realizadas: 0
+      }
+    }).as('perfilClinicoThor')
+
     cy.intercept('GET', '**/api/agendamentos/2', {
       statusCode: 200,
       body: thor

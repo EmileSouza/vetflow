@@ -126,12 +126,22 @@ describe('VetFlow - Cadastros profissionais', () => {
     cy.get('input[placeholder="Ex.: Mel"]')
       .type('Luna')
 
-    cy.get('select').first().select('Gato')
+    cy.get('#pet-especie')
+      .clear().type('Gato')
+      .blur()
 
-    cy.get('input[placeholder="Ex.: Shih Tzu"]')
-      .type('Siamês')
+    cy.get('#pet-especie')
+      .should('have.value', 'Gato')
 
-    cy.get('select').last().select('51')
+    cy.get('#pet-raca').type('Siamês').blur()
+
+    cy.get('#pet-tutor').type('Maria QA')
+
+    cy.contains('#pet-tutor-opcoes [role="option"]', 'Maria QA')
+      .click()
+
+    cy.get('[data-cy="tutor-selecionado"]')
+      .should('contain.text', 'Maria QA')
 
     const imagemPng = Cypress.Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/k1cAAAAASUVORK5CYII=',

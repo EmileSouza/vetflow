@@ -1,0 +1,389 @@
+/* ==========================================
+   VETFLOW ESMERALDA
+   Design System - Missão 08A
+   ========================================== */
+
+:root {
+    /* Identidade visual */
+    --vf-primary: #047857;
+    --vf-primary-hover: #065f46;
+    --vf-primary-light: #ecfdf5;
+    --vf-accent: #059669;
+
+    /* Menu lateral */
+    --vf-sidebar-bg: #064e3b;
+    --vf-sidebar-text: #d1fae5;
+    --vf-sidebar-title: #ffffff;
+    --vf-sidebar-hover: #065f46;
+    --vf-sidebar-active: #047857;
+    --vf-sidebar-border: rgba(255, 255, 255, 0.12);
+    --vf-sidebar-width: 230px;
+
+    /* Superfícies */
+    --vf-background: #f8fafc;
+    --vf-surface: #ffffff;
+    --vf-surface-soft: #f1f5f9;
+    --vf-input-bg: #f8fafc;
+
+    /* Textos */
+    --vf-text: #0f172a;
+    --vf-text-secondary: #475569;
+    --vf-text-muted: #64748b;
+
+    /* Bordas */
+    --vf-border: #e2e8f0;
+    --vf-focus: #059669;
+
+    /* Status: sucesso */
+    --vf-success: #166534;
+    --vf-success-bg: #dcfce7;
+
+    /* Status: atenção */
+    --vf-warning: #92400e;
+    --vf-warning-bg: #fef3c7;
+
+    /* Status: informação */
+    --vf-info: #1e40af;
+    --vf-info-bg: #dbeafe;
+
+    /* Status: erro */
+    --vf-danger: #991b1b;
+    --vf-danger-bg: #fee2e2;
+
+    /* Tipografia */
+    --vf-font-family: 'Inter', 'Segoe UI', sans-serif;
+
+    /* Espaçamentos */
+    --vf-space-xs: 4px;
+    --vf-space-sm: 8px;
+    --vf-space-md: 16px;
+    --vf-space-lg: 24px;
+    --vf-space-xl: 32px;
+
+    /* Arredondamentos */
+    --vf-radius-sm: 8px;
+    --vf-radius-md: 12px;
+    --vf-radius-lg: 16px;
+    --vf-radius-xl: 24px;
+    --vf-radius-full: 9999px;
+
+    /* Sombras */
+    --vf-shadow-sm:
+        0 1px 3px rgba(15, 23, 42, 0.06);
+
+    --vf-shadow-md:
+        0 4px 16px rgba(15, 23, 42, 0.07);
+
+    --vf-shadow-lg:
+        0 12px 32px rgba(15, 23, 42, 0.12);
+
+    /* Transições */
+    --vf-transition: 180ms ease;
+}
+
+/* ==========================================
+   MODO ESCURO
+   ========================================== */
+
+[data-theme='dark'] {
+    color-scheme: dark;
+
+    --vf-primary: #059669;
+    --vf-primary-hover: #047857;
+    --vf-primary-light: #123b30;
+    --vf-accent: #6ee7b7;
+
+    --vf-sidebar-bg: #063d30;
+    --vf-sidebar-hover: #065f46;
+    --vf-sidebar-active: #047857;
+
+    --vf-background: #0f172a;
+    --vf-surface: #1e293b;
+    --vf-surface-soft: #253449;
+    --vf-input-bg: #0f172a;
+
+    --vf-text: #f8fafc;
+    --vf-text-secondary: #cbd5e1;
+    --vf-text-muted: #94a3b8;
+
+    --vf-border: #334155;
+    --vf-focus: #34d399;
+
+    --vf-success: #86efac;
+    --vf-success-bg: #14532d;
+
+    --vf-warning: #fcd34d;
+    --vf-warning-bg: #451a03;
+
+    --vf-info: #93c5fd;
+    --vf-info-bg: #172554;
+
+    --vf-danger: #fca5a5;
+    --vf-danger-bg: #450a0a;
+
+    --vf-shadow-sm:
+        0 1px 3px rgba(0, 0, 0, 0.15);
+
+    --vf-shadow-md:
+        0 4px 16px rgba(0, 0, 0, 0.20);
+
+    --vf-shadow-lg:
+        0 12px 32px rgba(0, 0, 0, 0.30);
+}
+/* ==========================================
+   ESTRUTURA DA AREA PROFISSIONAL
+   ========================================== */
+
+.vf-professional {
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    background-color: var(--vf-background);
+    color: var(--vf-text);
+
+    color-scheme: light;
+}
+
+/* ==========================================
+   INTEGRACAO DO MODO ESCURO
+   ========================================== */
+
+.vf-professional[data-theme='dark'] {
+    color-scheme: dark;
+
+    /* Mantem contraste dos botoes com texto branco */
+    --vf-primary: #047857;
+    --vf-primary-hover: #065f46;
+}
+
+/* Fundos principais */
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-gray-50,
+    .bg-slate-50,
+    [class~="bg-[#F9FAFB]"],
+    [class~="bg-[#F8FAFC]"]
+) {
+    background-color: var(--vf-background);
+}
+
+/* Cards e superficies */
+
+.vf-professional[data-theme='dark']
+.bg-white {
+    background-color: var(--vf-surface);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-gray-100,
+    .bg-gray-200,
+    .bg-slate-100,
+    .bg-slate-200
+) {
+    background-color: var(--vf-surface-soft);
+}
+
+/* Textos principais */
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-black,
+    .text-gray-950,
+    .text-gray-900,
+    .text-gray-800,
+    .text-slate-950,
+    .text-slate-900,
+    .text-slate-800
+) {
+    color: var(--vf-text);
+}
+
+/* Textos secundarios */
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-gray-700,
+    .text-gray-600,
+    .text-slate-700,
+    .text-slate-600
+) {
+    color: var(--vf-text-secondary);
+}
+
+/* Textos auxiliares */
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-gray-500,
+    .text-slate-500
+) {
+    color: var(--vf-text-muted);
+}
+
+/* Bordas */
+
+.vf-professional[data-theme='dark']
+:is(
+    .border-gray-100,
+    .border-gray-200,
+    .border-gray-300,
+    .border-slate-100,
+    .border-slate-200,
+    .border-slate-300
+) {
+    border-color: var(--vf-border);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .divide-gray-100,
+    .divide-gray-200,
+    .divide-slate-100,
+    .divide-slate-200
+) > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--vf-border);
+}
+
+/* Campos de formulario */
+
+.vf-professional[data-theme='dark']
+:is(
+    input:not([type]),
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="search"],
+    input[type="url"],
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    textarea,
+    select
+) {
+    background-color: var(--vf-input-bg);
+
+    color: var(--vf-text);
+
+    border-color: var(--vf-border);
+}
+
+.vf-professional[data-theme='dark']
+:is(input, textarea)::placeholder {
+    color: var(--vf-text-muted);
+}
+
+.vf-professional[data-theme='dark']
+:is(input, textarea, select):focus {
+    border-color: var(--vf-focus);
+}
+
+/* Estados de sucesso */
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-green-50,
+    .bg-green-100,
+    .bg-emerald-50,
+    .bg-emerald-100
+) {
+    background-color: var(--vf-success-bg);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-green-600,
+    .text-green-700,
+    .text-green-800,
+    .text-green-900,
+    .text-emerald-600,
+    .text-emerald-700,
+    .text-emerald-800,
+    .text-emerald-900
+) {
+    color: var(--vf-success);
+}
+
+/* Estados de alerta */
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-amber-50,
+    .bg-amber-100,
+    .bg-yellow-50,
+    .bg-yellow-100
+) {
+    background-color: var(--vf-warning-bg);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-amber-700,
+    .text-amber-800,
+    .text-amber-900,
+    .text-yellow-700,
+    .text-yellow-800,
+    .text-yellow-900
+) {
+    color: var(--vf-warning);
+}
+
+/* Estados de erro */
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-red-50,
+    .bg-red-100
+) {
+    background-color: var(--vf-danger-bg);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-red-600,
+    .text-red-700,
+    .text-red-800,
+    .text-red-900
+) {
+    color: var(--vf-danger);
+}
+
+/* Estados informativos */
+
+.vf-professional[data-theme='dark']
+:is(
+    .bg-blue-50,
+    .bg-blue-100
+) {
+    background-color: var(--vf-info-bg);
+}
+
+.vf-professional[data-theme='dark']
+:is(
+    .text-blue-600,
+    .text-blue-700,
+    .text-blue-800,
+    .text-blue-900
+) {
+    color: var(--vf-info);
+}
+
+/* Interacoes */
+
+.vf-professional[data-theme='dark']
+:is(
+    [class~="hover:bg-gray-50"],
+    [class~="hover:bg-gray-100"],
+    [class~="hover:bg-slate-50"],
+    [class~="hover:bg-slate-100"]
+):hover {
+    background-color: var(--vf-surface-soft);
+}
+
+.vf-professional[data-theme='dark']
+.header-icon-button:hover {
+    color: var(--vf-accent);
+}

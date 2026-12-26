@@ -95,7 +95,13 @@ describe('VetFlow - Historico de reagendamentos', () => {
     cy.get('[data-cy="agenda-historico"]')
       .should('not.exist')
 
-    cy.get('[data-cy="agenda-ver"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-ver"]')
+      .should('be.visible')
+      .click()
 
     cy.wait('@historicoThor')
       .its('response.statusCode')
@@ -120,7 +126,13 @@ describe('VetFlow - Historico de reagendamentos', () => {
       .and('contain.text', 'Lucas Teste')
 
     // Ocultar os detalhes esconde o historico.
-    cy.get('[data-cy="agenda-ver"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-ver"]')
+      .should('be.visible')
+      .click()
 
     cy.get('[data-cy="agenda-historico"]')
       .should('not.exist')
@@ -156,7 +168,13 @@ describe('VetFlow - Historico de reagendamentos', () => {
 
     abrirAgenda([agendamentoFifi])
 
-    cy.get('[data-cy="agenda-ver"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-ver"]')
+      .should('be.visible')
+      .click()
 
     cy.wait('@historicoVazio')
 
@@ -204,7 +222,13 @@ describe('VetFlow - Historico de reagendamentos', () => {
 
     abrirAgenda([agendamentoThor])
 
-    cy.get('[data-cy="agenda-ver"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-ver"]')
+      .should('be.visible')
+      .click()
 
     cy.wait('@consultarHistorico')
       .its('response.statusCode')

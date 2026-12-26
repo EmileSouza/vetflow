@@ -26,3 +26,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .env.testing
+# Cypress - arquivos gerados durante os testes
+/cypress/screenshots/
+/cypress/videos/

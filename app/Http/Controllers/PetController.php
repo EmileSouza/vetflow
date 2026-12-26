@@ -10,18 +10,31 @@ use Illuminate\Validation\Rule;
 
 class PetController extends Controller
 {
-    public function index(Request $request)
-    {
-        $pets = $this->consultaPetsDoVeterinario($request)
-            ->with('tutor:id,nome,veterinario_id')
-            ->orderBy('nome')
-            ->get()
-            ->map(fn (Pet $pet) => $this->formatarPet($pet));
+ public function index(Request $request)
+{
+    $veterinarioId = $request->user()->getKey();
 
-        return response()->json([
-            'data' => $pets,
+    $pets = $this->consultaPetsDoVeterinario($request)
+        ->with('tutor:id,nome,veterinario_id')
+        ->withCount([
+            'prontuarios as consultas_realizadas' => fn ($query) =>
+                $query
+                    ->where('veterinario_id', $veterinarioId)
+                    ->where('status', 'finalizado')
+        ])
+        ->orderBy('nome')
+        ->get()
+        ->map(fn (Pet $pet) => [
+            ...$this->formatarPet($pet, false),
+
+            'consultas_realizadas' =>
+                (int) $pet->consultas_realizadas,
         ]);
-    }
+
+    return response()->json([
+        'data' => $pets,
+    ]);
+}
 
     public function store(Request $request)
     {
@@ -60,13 +73,25 @@ class PetController extends Controller
 
     public function show(Request $request, string $id)
     {
+        $veterinarioId = $request->user()->getKey();
+
         $pet = $this->petDoVeterinario($request, $id);
 
-        return response()->json(
-            $this->formatarPet(
-                $pet->load('tutor:id,nome,veterinario_id')
-            )
-        );
+        $pet->load('tutor:id,nome,veterinario_id');
+
+        $pet->loadCount([
+            'prontuarios as consultas_realizadas' => fn ($query) =>
+                $query
+                    ->where('veterinario_id', $veterinarioId)
+                    ->where('status', 'finalizado')
+        ]);
+
+        return response()->json([
+            ...$this->formatarPet($pet),
+
+            'consultas_realizadas' =>
+                (int) $pet->consultas_realizadas,
+        ]);
     }
 
     public function update(Request $request, string $id)
@@ -188,6 +213,71 @@ class PetController extends Controller
                 Rule::exists('tutores', 'id')
                     ->where('veterinario_id', $veterinarioId),
             ],
+            'sexo' => [
+                'nullable',
+                Rule::in(['macho', 'femea']),
+            ],
+
+            'castrado' => [
+                'nullable',
+                'boolean',
+            ],
+
+            'peso_inicial_kg' => [
+                'nullable',
+                'required_with:peso_inicial_data',
+                'numeric',
+                'between:0.01,999.99',
+            ],
+
+            'peso_inicial_data' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
+
+            'alergias' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'contraindicacoes' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'restricoes_clinicas' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'doencas_cronicas' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'medicamentos_em_uso' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'historico_cirurgico' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
+            'observacoes_clinicas' => [
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+
             'foto' => [
                 'nullable',
                 'image',
@@ -220,7 +310,7 @@ class PetController extends Controller
             ->findOrFail($id);
     }
 
-    private function formatarPet(Pet $pet): array
+    private function formatarPet(Pet $pet, bool $incluirClinico = true): array
     {
         return [
             'id' => $pet->id,
@@ -230,6 +320,23 @@ class PetController extends Controller
             'data_nascimento' => $pet->data_nascimento,
             'tutor_id' => $pet->tutor_id,
             'tutor' => $pet->tutor,
+            ...($incluirClinico ? [
+                'sexo' => $pet->sexo,
+                'castrado' => $pet->castrado,
+                'peso_inicial_kg' => $pet->peso_inicial_kg,
+                'peso_inicial_data' =>
+                    $pet->peso_inicial_data?->format('Y-m-d'),
+
+                'alergias' => $pet->alergias,
+                'contraindicacoes' => $pet->contraindicacoes,
+                'restricoes_clinicas' => $pet->restricoes_clinicas,
+
+                'doencas_cronicas' => $pet->doencas_cronicas,
+                'medicamentos_em_uso' => $pet->medicamentos_em_uso,
+                'historico_cirurgico' => $pet->historico_cirurgico,
+                'observacoes_clinicas' => $pet->observacoes_clinicas,
+            ] : []),
+
             'foto_url' => $pet->foto_url,
             'foto_publica_url' => $pet->foto_url
                 ? Storage::disk('public')->url(

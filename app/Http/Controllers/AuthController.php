@@ -124,6 +124,10 @@ class AuthController extends Controller
             'especialidade' => $veterinario->especialidade,
             'cidade' => $veterinario->cidade,
             'uf' => $veterinario->uf,
+            'foto_publica_url' => $veterinario->foto_url
+                ? \Illuminate\Support\Facades\Storage::disk('public')
+                    ->url($veterinario->foto_url)
+                : null,
             'email_verified_at' => $veterinario->email_verified_at,
             'status_crmv' => $veterinario->status_crmv,
             'ativo' => (bool) $veterinario->ativo,

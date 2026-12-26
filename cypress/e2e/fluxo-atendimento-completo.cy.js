@@ -1,4 +1,4 @@
-﻿describe('VetFlow - Fluxo completo do atendimento', () => {
+describe('VetFlow - Fluxo completo do atendimento', () => {
   const baseUrl = 'http://vetflow.test'
 
   const veterinario = {
@@ -43,6 +43,31 @@
       statusCode: 200,
       body: { veterinario }
     }).as('sessao')
+
+    // Perfil clinico consultado durante o atendimento.
+    cy.intercept('GET', '**/api/pets/870', {
+      statusCode: 200,
+      body: {
+        ...pet,
+        especie: 'Cachorro',
+        raca: 'SRD',
+        sexo: 'macho',
+        castrado: false,
+        data_nascimento: '2023-05-12',
+        foto_url: null,
+        foto_publica_url: null,
+        peso_inicial_kg: '12.00',
+        peso_inicial_data: '2026-12-01',
+        alergias: 'Nenhuma conhecida',
+        contraindicacoes: 'Não informado',
+        restricoes_clinicas: 'Não informado',
+        doencas_cronicas: 'Nenhuma conhecida',
+        medicamentos_em_uso: 'Nenhum conhecido',
+        historico_cirurgico: 'Não informado',
+        observacoes_clinicas: 'Paciente fictício para QA',
+        consultas_realizadas: 0
+      }
+    }).as('perfilClinico')
 
     // Agenda reflete o estado atualizado do teste.
     cy.intercept('GET', '**/api/agendamentos', req => {
