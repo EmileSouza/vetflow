@@ -34,11 +34,38 @@ class AgendamentoController extends Controller
     {
         $agendamentos = $this->consultaAutorizada($request)
             ->with([
-                'pet:id,nome,tutor_id',
+                'pet:id,nome,tutor_id,foto_url,especie,raca',
                 'pet.tutor:id,nome,veterinario_id',
+            ])
+            ->withExists([
+                'prontuario as atendimento_em_andamento' => fn ($query) =>
+                    $query
+                        ->where('prontuarios.status', 'rascunho')
+                        ->where(
+                            'prontuarios.veterinario_id',
+                            $request->user()->getKey()
+                        )
+                        ->whereColumn(
+                            'prontuarios.pet_id',
+                            'agendamentos.pet_id'
+                        ),
             ])
             ->orderBy('data_hora')
             ->get();
+
+        foreach ($agendamentos as $agendamento) {
+            if ($agendamento->pet) {
+                $pet = $agendamento->pet;
+
+                $pet->setAttribute(
+                    'foto_publica_url',
+                    $pet->foto_url
+                        ? \Illuminate\Support\Facades\Storage::disk('public')
+                            ->url($pet->foto_url)
+                        : null
+                );
+            }
+        }
 
         return response()->json([
             'data' => $agendamentos,
@@ -80,12 +107,8 @@ class AgendamentoController extends Controller
 
             'tipo' => [
                 'nullable',
-                Rule::in([
-                    'Consulta',
-                    'Retorno',
-                    'Vacinação',
-                    'Exame',
-                ]),
+                'string',
+                'max:50',
             ],
 
             'observacao' => [
@@ -278,6 +301,15 @@ class AgendamentoController extends Controller
                     ]);
                 }
 
+                // Um atendimento iniciado nao pode ser remarcado.
+                if ($agendamento->prontuario()->exists()) {
+                    throw ValidationException::withMessages([
+                        'status' => [
+                            'Atendimentos iniciados não podem ser reagendados.',
+                        ],
+                    ]);
+                }
+
                 // Confirma novamente o horario depois
                 // de adquirir os bloqueios da transacao.
                 // Evita aceitar uma remarcacao cujo horario
@@ -418,6 +450,100 @@ class AgendamentoController extends Controller
 
         return response()->json([
             'data' => $historico,
+        ]);
+    }
+
+    public function cancelar(
+        Request $request,
+        string $id
+    ) {
+        $validated = $request->validate([
+            'motivo' => [
+                'required',
+                'string',
+                'min:3',
+                'max:500',
+            ],
+        ]);
+
+        $motivo = trim($validated['motivo']);
+
+        if (mb_strlen($motivo) < 3) {
+            throw ValidationException::withMessages([
+                'motivo' => [
+                    'Informe um motivo válido para o cancelamento.',
+                ],
+            ]);
+        }
+
+        $agendamento = DB::transaction(function () use (
+            $request,
+            $id,
+            $motivo
+        ) {
+            // Serializa o cancelamento com as demais
+            // operacoes da agenda e dos prontuarios.
+            Veterinario::query()
+                ->whereKey($request->user()->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $agendamento = $this
+                ->consultaAutorizada($request)
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            // Somente consultas abertas podem ser canceladas.
+            if (! in_array(
+                $agendamento->status,
+                ['pendente', 'confirmado'],
+                true
+            )) {
+                throw ValidationException::withMessages([
+                    'status' => [
+                        'Este agendamento não pode ser cancelado.',
+                    ],
+                ]);
+            }
+
+            // Preserva prontuarios iniciados ou finalizados.
+            $possuiProntuario = \App\Models\Prontuario::query()
+                ->where(
+                    'agendamento_id',
+                    $agendamento->getKey()
+                )
+                ->exists();
+
+            if ($possuiProntuario) {
+                throw ValidationException::withMessages([
+                    'agendamento_id' => [
+                        'Este atendimento já possui um prontuário e não pode ser cancelado.',
+                    ],
+                ]);
+            }
+
+            // Nao exclui o registro.
+            // A coluna gerada libera o horario automaticamente.
+            $agendamento->status = 'cancelado';
+
+            $agendamento->motivo_cancelamento = $motivo;
+
+            $agendamento->cancelado_em =
+                now('UTC')->format('Y-m-d H:i:s');
+
+            $agendamento->save();
+
+            return $agendamento;
+        }, 3);
+
+        return response()->json([
+            'message' => 'Agendamento cancelado com sucesso.',
+            'data' => [
+                'id' => $agendamento->id,
+                'status' => $agendamento->status,
+                'motivo_cancelamento' =>
+                    $agendamento->motivo_cancelamento,
+            ],
         ]);
     }
 

@@ -159,9 +159,11 @@ describe('VetFlow - Disponibilidade profissional', () => {
   }
 
   function verificarErro(mensagem) {
-    cy.get(seletor('disponibilidade-erros'))
-      .should('be.visible')
-      .and('contain.text', mensagem)
+    cy.contains(
+      '[role="alert"]:visible',
+      mensagem,
+      { matchCase: false }
+    ).should('be.visible')
   }
 
   function monitorarSalvamentoInvalido() {
@@ -445,6 +447,10 @@ describe('VetFlow - Disponibilidade profissional', () => {
     alterarDuracao(45)
 
     preencherHorario(1, 0, '09:00', '12:00')
+
+    cy.contains('button', /^Ter(?:ça(?:-feira)?)?$/i)
+      .should('be.visible')
+      .click()
 
     ativarDia(2)
 

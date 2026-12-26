@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-screen bg-[#F9FAFB]">
+  <div class="pet-detail-layout flex min-h-screen">
     <AppSidebar />
 
     <main class="min-w-0 flex-1">
@@ -8,7 +8,7 @@
       <div class="p-6">
         <RouterLink
           to="/pets"
-          class="mb-6 inline-block text-sm font-semibold text-blue-600 hover:underline"
+          class="detail-back mb-6 inline-flex items-center gap-2 text-sm font-semibold"
         >
           ← Voltar para pets
         </RouterLink>
@@ -30,12 +30,12 @@
 
         <div
           v-else-if="pet"
-          class="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          class="pet-detail-card mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div class="grid gap-6 md:grid-cols-[220px_1fr]">
             <div>
               <div
-                class="flex h-52 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-100"
+                class="detail-photo flex h-52 w-full items-center justify-center overflow-hidden rounded-2xl"
               >
                 <img
                   v-if="imagemExibida && !fotoComErro"
@@ -45,7 +45,7 @@
                   @error="fotoComErro = true"
                 />
 
-                <span v-else class="text-6xl">🐾</span>
+                <div v-else class="detail-avatar-fallback" role="img" :aria-label="`Sem foto para ${pet.nome}`"><AppIcon name="paw" :size="60" /></div>
               </div>
 
               <label
@@ -88,21 +88,64 @@
                 </button>
               </div>
 
-              <div class="space-y-4 text-sm">
-                <p>
-                  <strong>Tutor:</strong>
-                  {{ pet.tutor?.nome || 'Não informado' }}
-                </p>
+              <div class="patient-detail-grid">
 
-                <p>
-                  <strong>Data de nascimento:</strong>
-                  {{ formatarData(pet.data_nascimento) }}
-                </p>
+                <article class="detail-information">
+                  <div class="detail-icon">
+                    <AppIcon name="user" :size="22" />
+                  </div>
 
-                <p>
-                  <strong>Foto:</strong>
-                  {{ pet.foto_url ? 'Cadastrada' : 'Não cadastrada' }}
-                </p>
+                  <div>
+                    <p>Tutor responsável</p>
+
+                    <strong>
+                      {{ pet.tutor?.nome || 'Não informado' }}
+                    </strong>
+                  </div>
+                </article>
+
+                <article class="detail-information">
+                  <div class="detail-icon">
+                    <AppIcon name="clipboard" :size="22" />
+                  </div>
+
+                  <div>
+                    <p>Consultas realizadas</p>
+
+                    <strong data-cy="detalhes-total-consultas">
+                      {{ pet.consultas_realizadas ?? '—' }}
+                    </strong>
+                  </div>
+                </article>
+
+                <article class="detail-information">
+                  <div class="detail-icon">
+                    <AppIcon name="calendar" :size="22" />
+                  </div>
+
+                  <div>
+                    <p>Data de nascimento</p>
+
+                    <strong>
+                      {{ formatarData(pet.data_nascimento) }}
+                    </strong>
+                  </div>
+                </article>
+
+                <article class="detail-information">
+                  <div class="detail-icon">
+                    <AppIcon name="camera" :size="22" />
+                  </div>
+
+                  <div>
+                    <p>Foto do paciente</p>
+
+                    <strong>
+                      {{ pet.foto_url ? 'Cadastrada' : 'Não cadastrada' }}
+                    </strong>
+                  </div>
+                </article>
+
               </div>
             </div>
 
@@ -120,19 +163,36 @@
                 />
               </label>
 
-              <label class="block text-sm font-medium">
-                Espécie *
-                <select v-model="form.especie" required class="campo mt-1">
-                  <option value="Cachorro">Cachorro</option>
-                  <option value="Gato">Gato</option>
-                  <option value="Outro">Outro</option>
-                </select>
-              </label>
+              <div class="text-sm font-medium">
+                <label for="editar-pet-especie">
+                  Espécie *
+                </label>
 
-              <label class="block text-sm font-medium">
-                Raça
-                <input v-model.trim="form.raca" class="campo mt-1" />
-              </label>
+                <AppCombobox
+                  id="editar-pet-especie"
+                  v-model="form.especie"
+                  :options="sugestoesEspecies"
+                  placeholder="Digite ou selecione"
+                  label="Espécie"
+                  class="mt-2"
+                  required
+                />
+              </div>
+
+              <div class="text-sm font-medium">
+                <label for="editar-pet-raca">
+                  Raça
+                </label>
+
+                <AppCombobox
+                  id="editar-pet-raca"
+                  v-model="form.raca"
+                  :options="sugestoesRacas(form.especie)"
+                  placeholder="Digite ou selecione"
+                  label="Raça"
+                  class="mt-2"
+                />
+              </div>
 
               <label class="block text-sm font-medium">
                 Data de nascimento
@@ -143,22 +203,27 @@
                 />
               </label>
 
-              <label class="block text-sm font-medium">
-                Tutor *
-                <select
+              <div class="text-sm font-medium">
+                <label for="editar-pet-tutor">
+                  Tutor responsável *
+                </label>
+
+                <AppTutorSelect
+                  id="editar-pet-tutor"
                   v-model="form.tutor_id"
+                  :tutores="tutores"
+                  :disabled="salvando"
+                  class="mt-2"
                   required
-                  class="campo mt-1"
-                >
-                  <option
-                    v-for="tutor in tutores"
-                    :key="tutor.id"
-                    :value="String(tutor.id)"
-                  >
-                    {{ tutor.nome }}
-                  </option>
-                </select>
-              </label>
+                />
+              </div>
+
+              <AppPerfilClinicoPet
+                v-model="form.clinico"
+                :disabled="salvando"
+                :erros="errosClinicos"
+                @limpar-erro="campo => delete errosClinicos[campo]"
+              />
 
               <div class="flex flex-wrap gap-3 pt-3">
                 <button
@@ -179,6 +244,29 @@
               </div>
             </form>
           </div>
+
+          <div v-if="!editando" class="mt-6 space-y-5">
+
+            <AppPerfilClinicoPet
+              :model-value="pet"
+              :data-nascimento="pet.data_nascimento || ''"
+              somente-leitura
+            />
+
+            <RouterLink
+              :to="{
+                path: '/prontuarios',
+                query: { pet_id: String(pet.id) }
+              }"
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white"
+              data-cy="detalhes-ver-prontuario"
+            >
+              <AppIcon name="clipboard" :size="20" />
+
+              Ver histórico de prontuários
+            </RouterLink>
+
+          </div>
         </div>
       </div>
     </main>
@@ -186,6 +274,22 @@
 </template>
 
 <script setup>
+import AppIcon from '../../components/common/AppIcon.vue'
+import AppPerfilClinicoPet from '../../components/common/AppPerfilClinicoPet.vue'
+
+import {
+  criarPerfilClinico,
+  anexarPerfilClinico,
+  extrairErrosClinicos,
+  erroGeralPerfilClinico
+} from '../../utils/perfilClinicoPet'
+import AppCombobox from '../../components/common/AppCombobox.vue'
+import AppTutorSelect from '../../components/common/AppTutorSelect.vue'
+
+import {
+  sugestoesEspecies,
+  sugestoesRacas
+} from '../../utils/catalogoPets.js'
 import {
   computed,
   onMounted,
@@ -207,6 +311,7 @@ const carregando = ref(true)
 const salvando = ref(false)
 const editando = ref(false)
 const erro = ref('')
+const errosClinicos = ref({})
 
 const fotoNova = ref(null)
 const fotoPreview = ref('')
@@ -217,7 +322,8 @@ const form = reactive({
   especie: 'Cachorro',
   raca: '',
   data_nascimento: '',
-  tutor_id: ''
+  tutor_id: '',
+  clinico: criarPerfilClinico()
 })
 
 const imagemExibida = computed(() =>
@@ -267,6 +373,7 @@ async function carregar() {
 }
 
 async function iniciarEdicao() {
+  errosClinicos.value = {}
   erro.value = ''
 
   try {
@@ -278,7 +385,8 @@ async function iniciarEdicao() {
       especie: pet.value.especie || 'Cachorro',
       raca: pet.value.raca || '',
       data_nascimento: pet.value.data_nascimento || '',
-      tutor_id: String(pet.value.tutor_id)
+      tutor_id: String(pet.value.tutor_id),
+      clinico: criarPerfilClinico(pet.value)
     })
 
     editando.value = true
@@ -313,6 +421,7 @@ function selecionarFoto(evento) {
 }
 
 function cancelarEdicao() {
+  errosClinicos.value = {}
   limparPreview()
   fotoComErro.value = false
   erro.value = ''
@@ -322,8 +431,24 @@ function cancelarEdicao() {
 async function salvarEdicao() {
   if (salvando.value) return
 
-  salvando.value = true
   erro.value = ''
+
+  if (!form.nome.trim() || !form.especie.trim()) {
+    erro.value = 'Preencha o nome e a espécie do paciente.'
+    return
+  }
+
+  const tutorValido = tutores.value.some(
+    tutor => String(tutor.id) === String(form.tutor_id)
+  )
+
+  if (!tutorValido) {
+    erro.value = 'Selecione um tutor cadastrado.'
+    return
+  }
+
+  errosClinicos.value = {}
+  salvando.value = true
 
   try {
     const dados = new FormData()
@@ -334,8 +459,10 @@ async function salvarEdicao() {
     dados.append('_method', 'PUT')
 
     dados.append('nome', form.nome.trim())
-    dados.append('especie', form.especie)
+    dados.append('especie', form.especie.trim())
     dados.append('tutor_id', form.tutor_id)
+
+    anexarPerfilClinico(dados, form.clinico)
 
     if (form.raca.trim()) {
       dados.append('raca', form.raca.trim())
@@ -362,7 +489,8 @@ async function salvarEdicao() {
 
     await carregar()
   } catch (error) {
-    erro.value = error.message
+    errosClinicos.value = extrairErrosClinicos(error)
+    erro.value = erroGeralPerfilClinico(error)
   } finally {
     salvando.value = false
   }
@@ -386,4 +514,108 @@ onUnmounted(limparPreview)
 .campo:focus {
   border-color: #10b981;
 }
+
+/* VetFlow Esmeralda - Detalhes do paciente */
+
+.pet-detail-layout {
+  background: var(--vf-bg, #f8fafc);
+  color: var(--vf-text);
+}
+
+.pet-detail-card {
+  background: var(--vf-surface);
+  color: var(--vf-text);
+  border-color: var(--vf-border);
+}
+
+.detail-back {
+  color: var(--vf-primary);
+}
+
+.detail-photo {
+  background: var(--vf-primary-light);
+}
+
+.detail-avatar-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--vf-primary);
+}
+
+.patient-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.detail-information {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--vf-border);
+  border-radius: 14px;
+  background: var(--vf-surface);
+}
+
+.detail-information > div:last-child {
+  min-width: 0;
+}
+
+.detail-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--vf-primary);
+  background: var(--vf-primary-light);
+}
+
+.detail-information p {
+  font-size: 11px;
+  color: var(--vf-text-muted);
+}
+
+.detail-information strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vf-text);
+  overflow-wrap: anywhere;
+}
+
+.campo {
+  background: var(--vf-surface);
+  color: var(--vf-text);
+  border-color: var(--vf-border);
+}
+
+/* Tema escuro */
+
+:global(.vf-professional[data-theme="dark"] .pet-detail-layout) {
+  background: #0f172a;
+}
+
+:global(.vf-professional[data-theme="dark"] .detail-icon),
+:global(.vf-professional[data-theme="dark"] .detail-avatar-fallback),
+:global(.vf-professional[data-theme="dark"] .detail-back) {
+  color: #6ee7b7;
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+  .pet-detail-card {
+    padding: 18px;
+  }
+
+  .patient-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 </style>

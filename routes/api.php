@@ -101,6 +101,29 @@ Route::middleware('auth:sanctum')->group(function () {
             [DashboardProfissionalController::class, 'index']
         );
 
+        // MISSAO 08H - Perfil profissional
+
+        Route::get(
+            '/meu-perfil',
+            [\App\Http\Controllers\PerfilVeterinarioController::class, 'show']
+        );
+
+        Route::patch(
+            '/meu-perfil',
+            [\App\Http\Controllers\PerfilVeterinarioController::class, 'update']
+        );
+
+        Route::post(
+            '/meu-perfil/foto',
+            [\App\Http\Controllers\PerfilVeterinarioController::class, 'atualizarFoto']
+        );
+
+        Route::delete(
+            '/meu-perfil/foto',
+            [\App\Http\Controllers\PerfilVeterinarioController::class, 'removerFoto']
+        );
+
+
         /*
         |--------------------------------------------------------------------------
         | MISSAO 07 - Disponibilidade dos Veterinarios
@@ -185,6 +208,11 @@ Route::middleware('auth:sanctum')->group(function () {
             '/agendamentos/{id}/prontuario',
             [ProntuarioController::class, 'porAgendamento']
         );
+
+        Route::post(
+            '/agendamentos/{id}/cancelar',
+            [AgendamentoController::class, 'cancelar']
+        )->name('agendamentos.cancelar');
 
         Route::apiResource(
             'agendamentos',

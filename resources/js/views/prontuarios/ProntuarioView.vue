@@ -1,9 +1,17 @@
 <template>
-  <div class="flex min-h-screen bg-[#F9FAFB]">
+  <div class="prontuario-esmeralda flex min-h-screen">
     <AppSidebar />
 
     <main class="min-w-0 flex-1">
-      <AppHeader title="Prontuários" />
+      <AppHeader
+        :title="
+          registroFinalizado && agendamentoVinculado
+            ? 'Prontuário finalizado'
+            : modoAtendimento === 'vinculado' || formularioAberto
+              ? 'Atendimento clínico'
+              : 'Central de prontuários'
+        "
+      />
 
       <div class="p-4 sm:p-6 lg:p-8">
         <div class="mx-auto max-w-6xl space-y-6">
@@ -21,7 +29,7 @@
                 {{
                   modoAtendimento === 'vinculado' && agendamentoVinculado
                     ? `Atendimento — ${agendamentoVinculado.pet.nome}`
-                    : 'Histórico clínico'
+                    : 'Central de prontuários'
                 }}
               </h2>
 
@@ -125,6 +133,43 @@
           >
             Carregando o atendimento...
           </div>
+
+          <!-- Atendimento em duas colunas -->
+          <div
+            v-if="
+              !carregandoVinculo &&
+              (
+                (formularioAberto && !erroVinculo) ||
+                (registroFinalizado && agendamentoVinculado)
+              )
+            "
+            class="atendimento-layout"
+            :class="{
+              'atendimento-com-resumo': petIdResumo
+            }"
+          >
+            <div
+              class="atendimento-colunas"
+              :class="{
+                'duas-colunas': petIdResumo
+              }"
+            >
+              <!-- Coluna esquerda: resumo do paciente -->
+              <AppResumoClinicoPet
+                v-if="petIdResumo"
+                :pet-id="petIdResumo"
+                :registros="registros"
+                :registro-atual-id="prontuarioEmEdicaoId ?? registroFinalizado?.id"
+                :carregando-historico="carregando"
+                :erro-historico="erroLista"
+                :historico-externo="modoAtendimento === 'vinculado'"
+                @ver-historico="abrirHistoricoPeloResumo"
+                @recarregar-historico="carregarRegistros"
+              />
+
+              <!-- Coluna direita: atendimento -->
+              <div class="atendimento-dados">
+
 
           <!-- Ficha de um prontuário já finalizado -->
           <section
@@ -276,6 +321,8 @@
                   </option>
                 </select>
               </label>
+
+
 
               <label class="text-sm font-medium text-slate-700 md:col-span-2">
                 Motivo da consulta *
@@ -471,59 +518,211 @@
             </div>
           </form>
 
-          <!-- Busca e filtros -->
+              </div>
+            </div>
+          </div>
+
+
+          <!-- Paciente selecionado -->
           <section
-            v-if="modoAtendimento === 'avulso' && !carregandoVinculo"
-            class="space-y-4"
+            v-if="filtroPacienteAtivo && modoAtendimento === 'avulso'"
+            data-cy="prontuario-paciente-selecionado"
+            class="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+            style="background: var(--vf-surface); border-color: var(--vf-border); color: var(--vf-text)"
           >
             <div>
-              <h3 class="font-semibold text-slate-900">
-                Consultas registradas
+              <h3 class="font-semibold">
+                Histórico do paciente
               </h3>
 
-              <p class="mt-1 text-xs text-slate-500">
-                {{ registros.length }}
-                {{ registros.length === 1 ? 'registro' : 'registros' }}
-                <span class="mx-1">·</span>
-                {{ quantidadeRascunhos }}
+              <p class="mt-1 text-sm">
                 {{
-                  quantidadeRascunhos === 1
-                    ? 'rascunho'
-                    : 'rascunhos'
+                  registrosDoPaciente[0]?.pet?.nome ||
+                  'Paciente selecionado'
                 }}
               </p>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
-              <label class="block">
-                <span class="sr-only">
-                  Buscar prontuários
+            <div class="flex flex-wrap gap-3">
+              <RouterLink
+                to="/pets"
+                class="text-sm font-semibold hover:underline"
+              >
+                Voltar aos pets
+              </RouterLink>
+
+              <RouterLink
+                to="/prontuarios"
+                data-cy="prontuario-limpar-paciente"
+                class="text-sm font-semibold hover:underline"
+              >
+                Ver todos os prontuários
+              </RouterLink>
+            </div>
+          </section>
+
+          <!-- Busca e filtros -->
+          <section
+            v-if="modoAtendimento === 'avulso' && !carregandoVinculo"
+            class="space-y-5"
+          >
+
+            <div class="vf-record-stats">
+
+              <article class="vf-record-stat">
+                <span class="vf-record-icon">
+                  <AppIcon name="paw" :size="22" />
                 </span>
 
-                <input
-                  v-model="busca"
-                  data-cy="prontuario-busca"
-                  type="search"
-                  class="campo"
-                  placeholder="Buscar pet, tutor ou motivo..."
-                />
-              </label>
+                <div>
+                  <p>Pacientes</p>
+                  <strong data-cy="prontuario-total-pacientes">
+                    {{ carregando || erroLista ? '—' : indicadores.pacientes }}
+                  </strong>
+                </div>
+              </article>
 
-              <label class="block">
-                <span class="sr-only">
-                  Filtrar status
+              <article class="vf-record-stat">
+                <span class="vf-record-icon">
+                  <AppIcon name="clipboard" :size="22" />
                 </span>
 
-                <select
-                  v-model="filtroStatus"
-                  data-cy="prontuario-filtro-status"
-                  class="campo"
+                <div>
+                  <p>Prontuários</p>
+                  <strong data-cy="prontuario-total-registros">
+                    {{ carregando || erroLista ? '—' : indicadores.prontuarios }}
+                  </strong>
+                </div>
+              </article>
+
+              <article class="vf-record-stat vf-stat-draft">
+                <span class="vf-record-icon">
+                  <AppIcon name="clock" :size="22" />
+                </span>
+
+                <div>
+                  <p>Em andamento</p>
+                  <strong data-cy="prontuario-total-rascunhos">
+                    {{ carregando || erroLista ? '—' : indicadores.andamento }}
+                  </strong>
+                </div>
+              </article>
+
+              <article class="vf-record-stat">
+                <span class="vf-record-icon">
+                  <AppIcon name="clipboard" :size="22" />
+                </span>
+
+                <div>
+                  <p>Finalizados</p>
+                  <strong data-cy="prontuario-total-finalizados">
+                    {{ carregando || erroLista ? '—' : indicadores.finalizados }}
+                  </strong>
+                </div>
+              </article>
+            </div>
+
+            <div class="vf-record-filter">
+              <div class="vf-filter-search">
+                <label class="block">
+                  <span class="sr-only">
+                    Buscar prontuários
+                  </span>
+
+                  <input
+                    v-model="busca"
+                    data-cy="prontuario-busca"
+                    type="search"
+                    class="campo"
+                    placeholder="Buscar pet, tutor, espécie, raça ou motivo..."
+                  />
+                </label>
+              </div>
+
+              <div class="vf-filter-fields">
+
+                <label>
+                  Veterinário
+
+                  <input
+                    :value="nomeVeterinario"
+                    data-cy="prontuario-veterinario"
+                    readonly
+                    class="campo mt-2"
+                  />
+                </label>
+
+                <label>
+                  Status
+
+                  <select
+                    v-model="filtroStatus"
+                    data-cy="prontuario-filtro-status"
+                    class="campo mt-2"
+                  >
+                    <option value="todos">
+                      Todos os status
+                    </option>
+                    <option value="rascunho">
+                      Em andamento
+                    </option>
+                    <option value="finalizado">
+                      Finalizados
+                    </option>
+                  </select>
+                </label>
+
+                <label>
+                  Data inicial
+
+                  <input
+                    v-model="dataInicial"
+                    type="date"
+                    data-cy="prontuario-data-inicial"
+                    class="campo mt-2"
+                  />
+                </label>
+
+                <label>
+                  Data final
+
+                  <input
+                    v-model="dataFinal"
+                    type="date"
+                    data-cy="prontuario-data-final"
+                    :min="dataInicial || undefined"
+                    :aria-invalid="Boolean(erroPeriodo)"
+                    :class="[
+                      'campo mt-2',
+                      { 'vf-record-invalid': erroPeriodo }
+                    ]"
+                  />
+
+                  <span
+                    v-if="erroPeriodo"
+                    role="alert"
+                    class="vf-record-error"
+                  >
+                    {{ erroPeriodo }}
+                  </span>
+                </label>
+              </div>
+
+              <div class="vf-filter-footer">
+                <span>
+                  {{ registrosVisiveis.length }}
+                  {{ registrosVisiveis.length === 1 ? 'registro encontrado' : 'registros encontrados' }}
+                </span>
+
+                <button
+                  type="button"
+                  data-cy="prontuario-limpar-filtros"
+                  class="vf-record-secondary"
+                  @click="limparFiltros"
                 >
-                  <option value="todos">Todos os status</option>
-                  <option value="rascunho">Rascunhos</option>
-                  <option value="finalizado">Finalizados</option>
-                </select>
-              </label>
+                  Limpar filtros
+                </button>
+              </div>
             </div>
           </section>
 
@@ -538,6 +737,7 @@
                 agendamentoVinculado
               "
               type="button"
+              ref="botaoHistoricoResumo"
               data-cy="alternar-historico-clinico"
               class="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
               @click="historicoAberto = !historicoAberto"
@@ -581,64 +781,119 @@
                 }}
               </div>
 
+              <section
+                v-for="grupo in !carregando ? gruposPacientes : []"
+                :key="grupo.id"
+                data-cy="prontuario-grupo-paciente"
+                class="vf-patient-record"
+              >
+                <div
+                  v-if="modoAtendimento === 'avulso'"
+                  class="vf-patient-record-header"
+                  :class="{
+                    'vf-patient-record-expanded':
+                      grupoEstaAberto(grupo)
+                  }"
+                >
+                  <AppAvatar
+                    :src="grupo.pet.foto_publica_url || ''"
+                    :name="grupo.pet.nome || ''"
+                    type="pet"
+                    :size="58"
+                    shape="rounded"
+                  />
+
+                  <div class="vf-patient-record-info">
+                    <strong>
+                      {{ grupo.pet.nome || 'Pet não informado' }}
+                    </strong>
+
+                    <span>
+                      Tutor: {{ grupo.pet.tutor?.nome || 'Não informado' }}
+                    </span>
+
+                    <span v-if="grupo.pet.especie || grupo.pet.raca">
+                      {{
+                        [grupo.pet.especie, grupo.pet.raca]
+                          .filter(Boolean)
+                          .join(' · ')
+                      }}
+                    </span>
+                  </div>
+
+                  <span class="vf-record-count">
+                    {{ grupo.registros.length }}
+                    {{
+                      grupo.registros.length === 1
+                        ? 'prontuário'
+                        : 'prontuários'
+                    }}
+                  </span>
+
+                  <button
+                    type="button"
+                    data-cy="prontuario-expandir-paciente"
+                    class="vf-record-arrow"
+                    :aria-expanded="grupoEstaAberto(grupo)"
+                    :aria-label="
+                      grupoEstaAberto(grupo)
+                        ? `Recolher histórico de ${grupo.pet.nome}`
+                        : `Expandir histórico de ${grupo.pet.nome}`
+                    "
+                    :aria-controls="`historico-pet-${grupo.id}`"
+                    @click="alternarGrupo(grupo)"
+                  >
+                    <span
+                      class="vf-record-chevron"
+                      aria-hidden="true"
+                    ></span>
+                  </button>
+                </div>
+
+                <div
+                  v-show="grupoEstaAberto(grupo)"
+                  :id="`historico-pet-${grupo.id}`"
+                  class="vf-record-history"
+                >
+                  <h3 class="vf-history-title">
+                    Histórico de atendimentos
+                  </h3>
+
+                  <div class="vf-record-timeline">
+
               <article
-                v-for="registro in !carregando ? registrosVisiveis : []"
+                v-for="registro in grupo.registros"
                 :key="registro.id"
                 data-cy="prontuario-item"
                 class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
-                <div class="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                  <div
-                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg font-bold text-emerald-700"
-                  >
-                    {{ inicialPet(registro.pet?.nome) }}
-                  </div>
-
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h4 class="font-semibold text-slate-900">
-                        {{
-                          registro.pet?.nome ||
-                          'Pet não informado'
-                        }}
-                      </h4>
-
-                      <span
-                        :class="
-                          registro.status === 'rascunho'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-100 text-emerald-800'
-                        "
-                        class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                      >
-                        {{
-                          registro.status === 'rascunho'
-                            ? 'Rascunho'
-                            : 'Finalizado'
-                        }}
-                      </span>
-                    </div>
-
-                    <p class="mt-1 text-sm text-slate-600">
-                      {{
-                        registro.pet?.tutor?.nome ||
-                        'Tutor não informado'
-                      }}
-
-                      <span class="mx-1 text-slate-300">·</span>
-
+                <div class="vf-record-appointment">
+                  <div class="vf-record-appointment-info">
+                    <p class="vf-record-date">
                       {{ formatarData(registro.data_consulta) }}
                     </p>
 
-                    <p class="mt-1 text-sm text-slate-500">
+                    <h4>
+                      {{ registro.motivo || 'Motivo não informado' }}
+                    </h4>
+
+                    <span
+                      :class="[
+                        'vf-record-status',
+                        registro.status === 'rascunho'
+                          ? 'vf-status-draft'
+                          : 'vf-status-done'
+                      ]"
+                    >
                       {{
-                        registro.motivo ||
-                        'Motivo não informado'
+                        registro.status === 'rascunho'
+                          ? 'Em andamento'
+                          : 'Finalizado'
                       }}
-                    </p>
+                    </span>
                   </div>
 
-                  <div class="flex shrink-0 flex-wrap gap-2">
+                  <div class="vf-record-actions">
                     <button
                       v-if="
                         modoAtendimento === 'avulso' &&
@@ -647,7 +902,7 @@
                       type="button"
                       data-cy="prontuario-continuar"
                       :disabled="salvando"
-                      class="rounded-xl border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                      class="vf-record-secondary"
                       @click="continuarRascunho(registro)"
                     >
                       Continuar
@@ -655,7 +910,9 @@
 
                     <button
                       type="button"
-                      class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      data-cy="prontuario-ver-registro"
+                      :aria-expanded="detalhesId === registro.id"
+                      class="vf-record-primary"
                       @click="alternarDetalhes(registro.id)"
                     >
                       {{
@@ -739,6 +996,10 @@
                   </div>
                 </div>
               </article>
+
+                  </div>
+                </div>
+              </section>
             </div>
           </section>
         </div>
@@ -921,6 +1182,7 @@
 </template>
 
 <script setup>
+import AppResumoClinicoPet from '../../components/common/AppResumoClinicoPet.vue'
 import {
   computed,
   nextTick,
@@ -940,11 +1202,22 @@ import {
 
 import AppSidebar from '../../components/layout/AppSidebar.vue'
 import AppHeader from '../../components/layout/AppHeader.vue'
+import AppAvatar from '../../components/common/AppAvatar.vue'
+import AppIcon from '../../components/common/AppIcon.vue'
+import { useAuthStore } from '../../stores/auth'
 import { profissionalApi } from '../../services/profissionalApi'
-import { formatarDataHora } from '../../utils/fusoHorarioAgenda.js'
+import {
+  formatarDataHora,
+  partesDataHora
+} from '../../utils/fusoHorarioAgenda.js'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
+
+const nomeVeterinario = computed(() =>
+  auth.user?.nome || 'Veterinário autenticado'
+)
 
 const registros = ref([])
 const pets = ref([])
@@ -976,6 +1249,17 @@ const orientacoes = ref([''])
 
 const busca = ref('')
 const filtroStatus = ref('todos')
+const dataInicial = ref('')
+const dataFinal = ref('')
+const grupoAbertoId = ref(null)
+
+const erroPeriodo = computed(() =>
+  dataInicial.value &&
+  dataFinal.value &&
+  dataFinal.value < dataInicial.value
+    ? 'A data final não pode ser anterior à inicial.'
+    : ''
+)
 
 const assinaturaSalva = ref('')
 
@@ -997,7 +1281,7 @@ const itensReceita = computed(() =>
 )
 
 const quantidadeRascunhos = computed(() =>
-  registros.value.filter(x => x.status === 'rascunho').length
+  registrosDoPaciente.value.filter(x => x.status === 'rascunho').length
 )
 
 const nomePacienteFinalizacao = computed(() => {
@@ -1016,6 +1300,32 @@ function normalizarBusca(valor) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 }
+
+const filtroPacienteAtivo = computed(() =>
+  Object.prototype.hasOwnProperty.call(
+    route.query,
+    'pet_id'
+  )
+)
+
+const registrosDoPaciente = computed(() => {
+  if (!filtroPacienteAtivo.value) {
+    return registros.value
+  }
+
+  const id = route.query.pet_id
+
+  if (
+    typeof id !== 'string' ||
+    !/^[1-9]\d*$/.test(id)
+  ) {
+    return []
+  }
+
+  return registros.value.filter(registro =>
+    String(registro.pet_id ?? registro.pet?.id) === id
+  )
+})
 
 const registrosVisiveis = computed(() => {
   if (modoAtendimento.value === 'vinculado') {
@@ -1036,7 +1346,24 @@ const registrosVisiveis = computed(() => {
 
   const termo = normalizarBusca(busca.value.trim())
 
-  return registros.value.filter(registro => {
+  if (erroPeriodo.value) return []
+
+  return registrosDoPaciente.value.filter(registro => {
+    if (dataInicial.value || dataFinal.value) {
+      const data = partesDataHora(
+        registro.data_consulta
+      )?.data
+
+      if (!data) return false
+
+      if (dataInicial.value && data < dataInicial.value) {
+        return false
+      }
+
+      if (dataFinal.value && data > dataFinal.value) {
+        return false
+      }
+    }
     if (
       filtroStatus.value !== 'todos' &&
       registro.status !== filtroStatus.value
@@ -1047,10 +1374,104 @@ const registrosVisiveis = computed(() => {
     return !termo || normalizarBusca([
       registro.pet?.nome,
       registro.pet?.tutor?.nome,
+      registro.pet?.especie,
+      registro.pet?.raca,
       registro.motivo
     ].join(' ')).includes(termo)
   })
 })
+
+const gruposPacientes = computed(() => {
+  const mapa = new Map()
+
+  for (const registro of registrosVisiveis.value) {
+    const id = String(
+      registro.pet_id ??
+      registro.pet?.id ??
+      `registro-${registro.id}`
+    )
+
+    if (!mapa.has(id)) {
+      mapa.set(id, {
+        id,
+        pet: registro.pet || {},
+        registros: []
+      })
+    }
+
+    mapa.get(id).registros.push(registro)
+  }
+
+  return [...mapa.values()]
+})
+
+const indicadores = computed(() => ({
+  pacientes: new Set(
+    registros.value.map(item =>
+      String(
+        item.pet_id ??
+        item.pet?.id ??
+        `registro-${item.id}`
+      )
+    )
+  ).size,
+
+  prontuarios: registros.value.length,
+
+  andamento: registros.value.filter(
+    item => item.status === 'rascunho'
+  ).length,
+
+  finalizados: registros.value.filter(
+    item => item.status === 'finalizado'
+  ).length
+}))
+
+const grupoAberto = computed(() =>
+  gruposPacientes.value.find(
+    grupo => grupo.id === grupoAbertoId.value
+  )?.id ?? null
+)
+
+function grupoEstaAberto(grupo) {
+  return (
+    modoAtendimento.value === 'vinculado' ||
+    grupoAberto.value === grupo.id
+  )
+}
+
+function alternarGrupo(grupo) {
+  grupoAbertoId.value =
+    grupoAberto.value === grupo.id
+      ? null
+      : grupo.id
+
+  detalhesId.value = null
+}
+
+function limparFiltros() {
+  busca.value = ''
+  filtroStatus.value = 'todos'
+  dataInicial.value = ''
+  dataFinal.value = ''
+  grupoAbertoId.value = null
+  detalhesId.value = null
+}
+
+watch(
+  () => route.query.pet_id,
+  () => {
+    limparFiltros()
+  }
+)
+
+watch(
+  [busca, filtroStatus, dataInicial, dataFinal],
+  () => {
+    grupoAbertoId.value = null
+    detalhesId.value = null
+  }
+)
 
 function assinaturaFormulario() {
   return JSON.stringify({
@@ -1742,6 +2163,43 @@ function enviarFormulario() {
 }
 
 onMounted(carregarRegistros)
+
+const botaoHistoricoResumo = ref(null)
+
+async function abrirHistoricoPeloResumo() {
+  historicoAberto.value = true
+
+  await nextTick()
+
+  botaoHistoricoResumo.value?.focus({
+    preventScroll: true
+  })
+
+  botaoHistoricoResumo.value?.scrollIntoView({
+    behavior: 'auto',
+    block: 'center'
+  })
+}
+
+
+const petIdResumo = computed(() => {
+  if (carregandoVinculo.value || erroVinculo.value) {
+    return null
+  }
+
+  if (modoAtendimento.value === 'vinculado') {
+    return agendamentoVinculado.value?.pet_id ||
+      agendamentoVinculado.value?.pet?.id ||
+      null
+  }
+
+  if (formularioAberto.value) {
+    return form.pet_id || null
+  }
+
+  return null
+})
+
 </script>
 
 <style scoped>
@@ -1763,4 +2221,463 @@ onMounted(carregarRegistros)
 .campo:disabled {
   opacity: 0.65;
 }
+
+.prontuario-esmeralda,
+.prontuario-esmeralda > main {
+  min-width: 0;
+  background: var(--vf-surface) !important;
+  background: color-mix(
+    in srgb,
+    var(--vf-surface) 96%,
+    #000000 4%
+  ) !important;
+  color: var(--vf-text);
+}
+
+.vf-record-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vf-record-stat,
+.vf-record-filter,
+.vf-patient-record {
+  min-width: 0;
+  background: var(--vf-surface);
+  border: 1px solid var(--vf-border);
+  border-radius: 15px;
+  box-shadow: var(--vf-shadow-sm);
+}
+
+.vf-record-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+}
+
+.vf-stat-draft {
+  border-left: 3px solid #d97706;
+}
+
+.vf-record-stat p {
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+}
+
+.vf-record-stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--vf-text);
+}
+
+.vf-record-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  color: var(--vf-success);
+  background: var(--vf-primary-light);
+}
+
+.vf-record-filter {
+  padding: 18px;
+}
+
+.vf-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.vf-filter-fields label {
+  min-width: 0;
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.vf-filter-fields input[readonly] {
+  background: var(--vf-primary-light);
+  cursor: default;
+}
+
+.vf-filter-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+}
+
+.vf-patient-record-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  padding: 20px;
+  text-align: left;
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.vf-patient-record-expanded {
+  background: var(--vf-primary-light);
+}
+
+.vf-patient-record-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vf-patient-record-info strong {
+  color: var(--vf-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.vf-patient-record-info span {
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+}
+
+.vf-record-count {
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: var(--vf-primary-light);
+  color: var(--vf-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vf-record-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border: 1px solid var(--vf-border);
+  border-radius: 11px;
+  background: var(--vf-primary-light);
+  color: var(--vf-text);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.vf-record-arrow:hover,
+.vf-record-arrow[aria-expanded="true"] {
+  background: var(--vf-primary);
+  border-color: var(--vf-primary);
+  color: #ffffff;
+}
+
+.vf-record-arrow:focus-visible {
+  outline: 2px solid var(--vf-focus);
+  outline-offset: 3px;
+}
+
+.vf-record-chevron {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+.vf-record-arrow[aria-expanded="true"] .vf-record-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-record-arrow,
+  .vf-record-chevron {
+    transition: none;
+  }
+}
+
+.vf-record-history {
+  padding: 20px;
+  border-top: 1px solid var(--vf-border);
+}
+
+.vf-history-title {
+  margin-bottom: 16px;
+  color: var(--vf-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.vf-record-timeline {
+  display: grid;
+  gap: 14px;
+  padding-left: 20px;
+  border-left: 2px solid var(--vf-border);
+}
+
+.vf-record-timeline > article {
+  position: relative;
+  min-width: 0;
+  overflow: visible !important;
+}
+
+.vf-record-timeline > article::before {
+  position: absolute;
+  top: 24px;
+  left: -27px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--vf-surface);
+  border-radius: 50%;
+  background: var(--vf-primary);
+  content: '';
+}
+
+.vf-record-appointment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px;
+}
+
+.vf-record-appointment-info {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.vf-record-appointment-info h4 {
+  margin: 6px 0 8px;
+  color: var(--vf-text);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.vf-record-date {
+  font-size: 12px;
+  color: var(--vf-text-secondary);
+}
+
+.vf-record-status {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.vf-status-done {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.vf-status-draft {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vf-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vf-record-primary,
+.vf-record-secondary {
+  padding: 10px 15px;
+  min-height: 40px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vf-record-primary {
+  background: var(--vf-primary);
+  color: #ffffff;
+}
+
+.vf-record-primary:hover {
+  background: var(--vf-primary-hover);
+}
+
+.vf-record-secondary {
+  background: var(--vf-surface);
+  border: 1px solid var(--vf-border);
+  color: var(--vf-text);
+}
+
+.vf-record-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vf-record-primary:focus-visible,
+.vf-record-secondary:focus-visible,
+.vf-patient-record-header:focus-visible {
+  outline: 2px solid var(--vf-focus);
+  outline-offset: 2px;
+}
+
+.campo {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--vf-surface);
+  border-color: var(--vf-border);
+  color: var(--vf-text);
+}
+
+.campo:focus {
+  border-color: var(--vf-primary);
+  box-shadow: 0 0 0 3px var(--vf-primary-light);
+}
+
+.vf-record-invalid {
+  border-color: #dc2626 !important;
+}
+
+.vf-record-error {
+  display: block;
+  margin-top: 7px;
+  padding: 9px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .vf-record-stats,
+  .vf-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .vf-record-stat {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .vf-record-stat strong {
+    font-size: 21px;
+  }
+
+  .vf-record-icon {
+    width: 33px;
+    height: 33px;
+  }
+
+  .vf-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vf-patient-record-header {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) 44px;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .vf-record-count {
+    grid-column: 2;
+    justify-self: start;
+    grid-row: 2;
+  }
+
+  .vf-record-arrow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .vf-record-history,
+  .vf-record-appointment {
+    padding: 12px;
+  }
+
+  .vf-record-actions {
+    width: 100%;
+  }
+
+  .vf-record-actions button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .campo {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .vf-record-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ========================================
+   VETFLOW - ATENDIMENTO 50/50
+   ======================================== */
+
+div:has(> .atendimento-layout.atendimento-com-resumo) {
+  max-width: none;
+  width: 100%;
+}
+
+.atendimento-layout {
+  width: 100%;
+  min-width: 0;
+  container-name: atendimento;
+  container-type: inline-size;
+}
+
+.atendimento-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+}
+
+.atendimento-dados {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+@container atendimento (min-width: 780px) {
+  .atendimento-colunas.duas-colunas {
+    grid-template-columns:
+      minmax(0, 35fr) minmax(0, 65fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .atendimento-colunas {
+    gap: 16px;
+  }
+}
+
 </style>

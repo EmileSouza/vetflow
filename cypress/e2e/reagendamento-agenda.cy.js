@@ -124,7 +124,13 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
     cy.contains('Fifi').should('be.visible')
     cy.contains('14:00').should('be.visible')
 
-    cy.get('[data-cy="agenda-reagendar"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-reagendar"]')
+      .should('be.visible')
+      .click()
 
     cy.get('[data-cy="agenda-form-reagendar"]')
       .should('be.visible')
@@ -199,7 +205,13 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
 
     abrirAgenda()
 
-    cy.get('[data-cy="agenda-reagendar"]').click()
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-reagendar"]')
+      .should('be.visible')
+      .click()
 
     cy.get('[data-cy="reagendar-data"]')
       .clear()
@@ -259,7 +271,23 @@ describe('VetFlow - Reagendamento pela Agenda', () => {
     cy.contains('Cancelado').should('be.visible')
     cy.contains('Concluído').should('be.visible')
 
-    cy.get('[data-cy="agenda-reagendar"]')
-      .should('not.exist')
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('have.length', 2)
+      .each((_, indice) => {
+        cy.get('[data-cy="agenda-menu-acoes"]')
+          .eq(indice)
+          .click()
+
+        cy.get('[data-cy="agenda-menu-opcoes"]')
+          .should('be.visible')
+
+        cy.get('[data-cy="agenda-menu-opcoes"]')
+          .find('[data-cy="agenda-reagendar"]')
+          .should('not.exist')
+
+        cy.get('[data-cy="agenda-menu-acoes"]')
+          .eq(indice)
+          .click()
+      })
   })
 })

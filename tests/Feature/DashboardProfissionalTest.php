@@ -251,6 +251,139 @@ class DashboardProfissionalTest extends TestCase
             $this->travelBack();
         }
     }
+    public function test_dashboard_retorna_foto_e_identificacao_do_pet(): void
+{
+    $vet = $this->criarVeterinario(1);
+
+    $petComFoto = $this->criarPet(1, $vet);
+    $petSemFoto = $this->criarPet(2, $vet);
+
+    $petComFoto->update([
+        'foto_url' => 'pets/foto-teste.jpg',
+    ]);
+
+    $agora = Carbon::now('America/Sao_Paulo');
+
+    $this->agendar(
+        $vet,
+        $petComFoto,
+        $agora->copy()->addDay()->setTime(9, 0),
+        'confirmado'
+    );
+
+    $this->agendar(
+        $vet,
+        $petSemFoto,
+        $agora->copy()->addDay()->setTime(14, 0),
+        'pendente'
+    );
+
+    $urlEsperada =
+        \Illuminate\Support\Facades\Storage::disk('public')
+            ->url('pets/foto-teste.jpg');
+
+    $this->autenticar($vet);
+
+    $this->getJson('/api/dashboard-profissional')
+        ->assertOk()
+        ->assertJsonCount(
+            2,
+            'data.proximos_agendamentos'
+        )
+        ->assertJsonStructure([
+            'data' => [
+                'proximos_agendamentos' => [
+                    '*' => [
+                        'id',
+                        'pet_id',
+                        'pet_nome',
+                        'pet_especie',
+                        'pet_foto_publica_url',
+                        'tutor_nome',
+                        'tipo',
+                        'data_hora',
+                        'status',
+                    ],
+                ],
+            ],
+        ])
+        ->assertJsonPath(
+            'data.proximos_agendamentos.0.pet_id',
+            $petComFoto->id
+        )
+        ->assertJsonPath(
+            'data.proximos_agendamentos.0.pet_foto_publica_url',
+            $urlEsperada
+        )
+        ->assertJsonPath(
+            'data.proximos_agendamentos.1.pet_id',
+            $petSemFoto->id
+        )
+        ->assertJsonPath(
+            'data.proximos_agendamentos.1.pet_foto_publica_url',
+            null
+        );
+}
+
+public function test_dashboard_contabiliza_consultas_ativas_do_dia(): void
+{
+    $vet = $this->criarVeterinario(1);
+    $pet = $this->criarPet(1, $vet);
+
+    $hoje = Carbon::today('America/Sao_Paulo');
+
+    $this->agendar(
+        $vet,
+        $pet,
+        $hoje->copy()->setTime(8, 0),
+        'confirmado'
+    );
+
+    $this->agendar(
+        $vet,
+        $pet,
+        $hoje->copy()->setTime(9, 0),
+        'pendente'
+    );
+
+    $this->agendar(
+        $vet,
+        $pet,
+        $hoje->copy()->setTime(10, 0),
+        'concluido'
+    );
+
+    $this->agendar(
+        $vet,
+        $pet,
+        $hoje->copy()->setTime(11, 0),
+        'cancelado'
+    );
+
+    $this->agendar(
+        $vet,
+        $pet,
+        $hoje->copy()->addDay()->setTime(9, 0),
+        'confirmado'
+    );
+
+    $this->autenticar($vet);
+
+    $this->getJson('/api/dashboard-profissional')
+        ->assertOk()
+        ->assertJsonPath(
+            'data.agendamentos_ativos_hoje',
+            2
+        )
+        ->assertJsonPath(
+            'data.atendimentos_hoje',
+            1
+        )
+        ->assertJsonPath(
+            'data.agendamentos_total',
+            5
+        );
+}
 
     private function criarVeterinario(
         int $numero

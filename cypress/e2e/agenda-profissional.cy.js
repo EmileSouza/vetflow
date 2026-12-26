@@ -78,7 +78,33 @@ describe('VetFlow - Agenda profissional', () => {
     cy.contains('Nina').should('not.exist')
     cy.contains('Thor').should('not.exist')
 
-    cy.contains('button', 'Ver').click()
+    // Simula o historico de remarcacoes.
+    cy.intercept(
+      'GET',
+      '**/api/agendamentos/71/remarcacoes',
+      {
+        statusCode: 200,
+        body: {
+          data: []
+        }
+      }
+    ).as('historicoRemarcacoes')
+
+    // Abre o novo menu de tres pontinhos.
+    cy.get('[data-cy="agenda-menu-acoes"]')
+      .should('be.visible')
+      .click()
+
+    cy.get('[data-cy="agenda-menu-opcoes"]')
+      .should('be.visible')
+
+    cy.get('[data-cy="agenda-ver"]')
+      .should('contain.text', 'Ver detalhes')
+      .click()
+
+    cy.wait('@historicoRemarcacoes')
+      .its('response.statusCode')
+      .should('eq', 200)
 
     cy.contains('Reforço de vacina')
       .should('be.visible')

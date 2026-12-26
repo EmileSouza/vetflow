@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6" data-cy="bloqueios-pagina">
+  <div class="vf-block-page space-y-6" data-cy="bloqueios-pagina">
 
     <!-- Apresentação -->
     <section
@@ -18,6 +18,51 @@
         🌐 Horário de Brasília (America/Sao_Paulo)
       </p>
     </section>
+
+    <!-- Indicadores -->
+    <div class="vf-block-stats">
+      <article class="vf-block-stat">
+        <span class="vf-block-icon">
+          <AppIcon name="calendar" :size="22" />
+        </span>
+
+        <div>
+          <p>Bloqueios cadastrados</p>
+
+          <strong>
+            {{ carregando || erroLista ? '—' : bloqueios.length }}
+          </strong>
+        </div>
+      </article>
+
+      <article class="vf-block-stat">
+        <span class="vf-block-icon">
+          <AppIcon name="clock" :size="22" />
+        </span>
+
+        <div>
+          <p>Programados</p>
+
+          <strong data-cy="bloqueios-total-programados">
+            {{ carregando || erroLista ? '—' : totalProgramados }}
+          </strong>
+        </div>
+      </article>
+
+      <article class="vf-block-stat">
+        <span class="vf-block-icon">
+          <AppIcon name="calendar" :size="22" />
+        </span>
+
+        <div>
+          <p>Em andamento</p>
+
+          <strong data-cy="bloqueios-total-em-andamento">
+            {{ carregando || erroLista ? '—' : totalEmAndamento }}
+          </strong>
+        </div>
+      </article>
+    </div>
 
     <!-- Mensagem de sucesso -->
     <div
@@ -41,6 +86,7 @@
         class="mt-5 space-y-5"
         data-cy="bloqueios-formulario"
         novalidate
+        @input="limparErros"
         @submit.prevent="salvarBloqueio"
       >
 
@@ -69,15 +115,15 @@
               :data-cy="`bloqueios-tipo-${tipo.valor}`"
               :aria-pressed="form.tipo === tipo.valor"
               :class="[
-                'rounded-xl border p-4 text-left transition',
+                'vf-block-type rounded-xl border p-4 text-left transition',
                 form.tipo === tipo.valor
                   ? 'border-emerald-500 bg-emerald-50'
                   : 'border-slate-200 hover:bg-slate-50'
               ]"
               @click="selecionarTipo(tipo.valor)"
             >
-              <span class="block text-xl">
-                {{ tipo.icone }}
+              <span class="vf-block-icon">
+                <AppIcon :name="tipo.icone" :size="22" />
               </span>
 
               <span class="mt-2 block text-sm font-semibold text-slate-900">
@@ -96,20 +142,35 @@
           :disabled="ocupado"
           class="grid gap-4 sm:grid-cols-2"
         >
-          <label class="text-sm font-medium text-slate-700">
-            {{ form.tipo === 'dia' ? 'Data' : 'Data inicial' }}
+          <label :class="[
+            'text-sm font-medium text-slate-700',
+            { 'sm:col-span-2': form.tipo !== 'periodo' }
+          ]">
+            {{ form.tipo === 'periodo' ? 'Data inicial' : 'Data do bloqueio' }}
 
             <input
               v-model="form.dataInicio"
               type="date"
               required
               data-cy="bloqueios-data-inicio"
-              :class="classeCampo"
+              :aria-invalid="Boolean(errosCampos.dataInicio)"
+              :class="[
+                classeCampo,
+                { 'vf-block-invalid': errosCampos.dataInicio }
+              ]"
             />
+
+            <span
+              v-if="errosCampos.dataInicio"
+              class="vf-block-error"
+              role="alert"
+            >
+              {{ errosCampos.dataInicio }}
+            </span>
           </label>
 
           <label
-            v-if="form.tipo !== 'dia'"
+            v-if="form.tipo === 'periodo'"
             class="text-sm font-medium text-slate-700"
           >
             Data final
@@ -120,8 +181,20 @@
               required
               :min="form.dataInicio || undefined"
               data-cy="bloqueios-data-fim"
-              :class="classeCampo"
+              :aria-invalid="Boolean(errosCampos.dataFim)"
+              :class="[
+                classeCampo,
+                { 'vf-block-invalid': errosCampos.dataFim }
+              ]"
             />
+
+            <span
+              v-if="errosCampos.dataFim"
+              class="vf-block-error"
+              role="alert"
+            >
+              {{ errosCampos.dataFim }}
+            </span>
           </label>
 
           <template v-if="form.tipo === 'horario'">
@@ -133,8 +206,20 @@
                 type="time"
                 required
                 data-cy="bloqueios-hora-inicio"
-                :class="classeCampo"
+                :aria-invalid="Boolean(errosCampos.horaInicio)"
+                :class="[
+                  classeCampo,
+                  { 'vf-block-invalid': errosCampos.horaInicio }
+                ]"
               />
+
+              <span
+                v-if="errosCampos.horaInicio"
+                class="vf-block-error"
+                role="alert"
+              >
+                {{ errosCampos.horaInicio }}
+              </span>
             </label>
 
             <label class="text-sm font-medium text-slate-700">
@@ -145,18 +230,41 @@
                 type="time"
                 required
                 data-cy="bloqueios-hora-fim"
-                :class="classeCampo"
+                :aria-invalid="Boolean(errosCampos.horaFim)"
+                :class="[
+                  classeCampo,
+                  { 'vf-block-invalid': errosCampos.horaFim }
+                ]"
               />
+
+              <span
+                v-if="errosCampos.horaFim"
+                class="vf-block-error"
+                role="alert"
+              >
+                {{ errosCampos.horaFim }}
+              </span>
             </label>
           </template>
         </fieldset>
 
         <p
-          v-if="form.tipo !== 'horario'"
-          class="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600"
+          v-if="errosCampos.periodo"
+          data-cy="bloqueios-erro-periodo"
+          class="vf-block-error"
+          role="alert"
         >
-          O bloqueio considera todos os horários dos dias
-          selecionados, incluindo a data final.
+          {{ errosCampos.periodo }}
+        </p>
+
+        <p class="vf-block-info">
+          {{
+            form.tipo === 'horario'
+              ? 'Somente o intervalo de horário informado será bloqueado.'
+              : form.tipo === 'dia'
+                ? 'O expediente do dia selecionado ficará indisponível.'
+                : 'Todos os dias selecionados serão bloqueados, incluindo a data final.'
+          }}
         </p>
 
         <!-- Motivo -->
@@ -169,9 +277,21 @@
             maxlength="255"
             rows="3"
             data-cy="bloqueios-motivo"
-            :class="classeCampo"
+            :aria-invalid="Boolean(errosCampos.motivo)"
+            :class="[
+              classeCampo,
+              { 'vf-block-invalid': errosCampos.motivo }
+            ]"
             placeholder="Ex.: Férias, feriado ou compromisso pessoal"
           ></textarea>
+
+          <span
+            v-if="errosCampos.motivo"
+            class="vf-block-error"
+            role="alert"
+          >
+            {{ errosCampos.motivo }}
+          </span>
 
           <span class="mt-1 block text-right text-xs text-slate-400">
             {{ form.motivo.length }}/255
@@ -282,9 +402,12 @@
           data-cy="bloqueios-item"
           class="rounded-xl border border-slate-200 p-4"
         >
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="rounded-xl bg-emerald-50 p-3 text-xl">
-              📅
+          <div class="vf-block-item">
+            <div class="vf-block-icon vf-block-item-icon">
+              <AppIcon
+                :name="tipoDoBloqueio(bloqueio) === 'Por horário' ? 'clock' : 'calendar'"
+                :size="24"
+              />
             </div>
 
             <div class="min-w-0 flex-1">
@@ -292,16 +415,22 @@
                 {{ bloqueio.motivo || 'Período indisponível' }}
               </p>
 
-              <p class="mt-1 text-sm text-slate-500">
-                Início: {{ formatarDataLocal(bloqueio.inicio_em) }}
+              <p class="vf-block-label">
+                {{ tipoDoBloqueio(bloqueio) }}
               </p>
 
-              <p class="mt-1 text-sm text-slate-500">
-                Fim: {{ formatarDataLocal(bloqueio.fim_em) }}
+              <p
+                data-cy="bloqueios-periodo-descricao"
+                class="mt-1 break-words text-sm text-slate-500"
+              >
+                {{ descreverBloqueio(bloqueio) }}
               </p>
             </div>
 
-            <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+            <span :class="[
+              'vf-block-status',
+              classeStatusBloqueio(bloqueio)
+            ]">
               {{ statusBloqueio(bloqueio) }}
             </span>
 
@@ -368,6 +497,7 @@ import {
   ref
 } from 'vue'
 
+import AppIcon from '../../components/common/AppIcon.vue'
 import { disponibilidadeService } from '../../services/disponibilidadeService'
 
 import {
@@ -383,24 +513,38 @@ const tiposBloqueio = [
   {
     valor: 'horario',
     nome: 'Por horário',
-    icone: '🕐',
+    icone: 'clock',
     descricao: 'Um intervalo específico'
   },
   {
     valor: 'dia',
     nome: 'Dia inteiro',
-    icone: '📅',
+    icone: 'calendar',
     descricao: 'Indisponibilidade durante todo o dia'
   },
   {
     valor: 'periodo',
     nome: 'Vários dias',
-    icone: '🌴',
+    icone: 'calendar',
     descricao: 'Férias ou ausências prolongadas'
   }
 ]
 
 const bloqueios = ref([])
+const agoraAtual = ref(new Date())
+let temporizadorStatus = null
+
+const totalProgramados = computed(() =>
+  bloqueios.value.filter(
+    item => statusBloqueio(item) === 'Programado'
+  ).length
+)
+
+const totalEmAndamento = computed(() =>
+  bloqueios.value.filter(
+    item => statusBloqueio(item) === 'Em andamento'
+  ).length
+)
 const carregando = ref(true)
 const salvando = ref(false)
 const excluindoId = ref(null)
@@ -408,6 +552,12 @@ const confirmandoId = ref(null)
 
 const erroLista = ref('')
 const erroFormulario = ref('')
+const errosCampos = ref({})
+
+function limparErros() {
+  erroFormulario.value = ''
+  errosCampos.value = {}
+}
 const erroExclusao = ref('')
 const mensagemSucesso = ref('')
 
@@ -445,23 +595,17 @@ function selecionarTipo(tipo) {
   if (ocupado.value) return
 
   form.tipo = tipo
-  erroFormulario.value = ''
+  limparErros()
 
-  if (tipo === 'dia') {
+  if (tipo !== 'periodo') {
     form.dataFim = ''
+  } else if (!form.dataFim) {
+    form.dataFim = form.dataInicio
   }
 
   if (tipo !== 'horario') {
     form.horaInicio = ''
     form.horaFim = ''
-  }
-
-  if (
-    tipo !== 'dia' &&
-    !form.dataFim &&
-    form.dataInicio
-  ) {
-    form.dataFim = form.dataInicio
   }
 }
 
@@ -475,10 +619,10 @@ function limparFormulario() {
     motivo: ''
   })
 
-  erroFormulario.value = ''
+  limparErros()
 }
 
-function proximoDia(data) {
+function deslocarDia(data, deslocamento = 1) {
   if (!montarDataHoraLocal(data, '00:00')) {
     return null
   }
@@ -487,7 +631,7 @@ function proximoDia(data) {
     data.split('-').map(Number)
 
   const resultado = new Date(
-    Date.UTC(ano, mes - 1, dia + 1)
+    Date.UTC(ano, mes - 1, dia + deslocamento)
   )
 
   const texto = resultado
@@ -511,81 +655,93 @@ function montarDataApi(data, hora) {
 }
 
 function prepararDados() {
+  const erros = {}
   const motivo = form.motivo.trim()
 
   if (motivo.length > 255) {
-    throw new Error(
-      'O motivo deve possuir até 255 caracteres.'
-    )
+    erros.motivo = 'O motivo deve possuir até 255 caracteres.'
   }
 
-  if (!form.dataInicio) {
-    throw new Error(
-      'Informe a data inicial do bloqueio.'
-    )
+  if (!montarDataApi(form.dataInicio, '00:00')) {
+    erros.dataInicio = 'Informe uma data válida.'
   }
 
   let inicio = null
   let fim = null
 
   if (form.tipo === 'horario') {
-    if (
-      !form.dataFim ||
-      !form.horaInicio ||
-      !form.horaFim
-    ) {
-      throw new Error(
-        'Preencha as datas e os horários do bloqueio.'
-      )
+    const horaValida = /^([01]\d|2[0-3]):[0-5]\d$/
+
+    if (!horaValida.test(form.horaInicio)) {
+      erros.horaInicio = 'Informe o horário inicial.'
     }
 
-    inicio = montarDataApi(
-      form.dataInicio,
-      form.horaInicio
-    )
+    if (!horaValida.test(form.horaFim)) {
+      erros.horaFim = 'Informe o horário final.'
+    }
 
-    fim = montarDataApi(
-      form.dataFim,
-      form.horaFim
-    )
+    if (
+      !erros.horaInicio &&
+      !erros.horaFim &&
+      form.horaFim <= form.horaInicio
+    ) {
+      erros.horaFim =
+        'O horário final deve ser posterior ao inicial.'
+    }
+
+    if (!Object.keys(erros).length) {
+      inicio = montarDataApi(
+        form.dataInicio,
+        form.horaInicio
+      )
+
+      // O intervalo pertence ao mesmo dia.
+      fim = montarDataApi(
+        form.dataInicio,
+        form.horaFim
+      )
+    }
   } else {
     const ultimoDia = form.tipo === 'dia'
       ? form.dataInicio
       : form.dataFim
 
-    if (!ultimoDia) {
-      throw new Error(
-        'Informe a data final do bloqueio.'
-      )
+    if (form.tipo === 'periodo') {
+      if (!montarDataApi(ultimoDia, '00:00')) {
+        erros.dataFim = 'Informe uma data final válida.'
+      } else if (ultimoDia < form.dataInicio) {
+        erros.dataFim =
+          'A data final não pode ser anterior à inicial.'
+      }
     }
 
-    if (ultimoDia < form.dataInicio) {
-      throw new Error(
-        'A data final não pode ser anterior à inicial.'
+    if (!Object.keys(erros).length) {
+      inicio = montarDataApi(
+        form.dataInicio,
+        '00:00'
+      )
+
+      // A data final selecionada é inclusiva.
+      fim = montarDataApi(
+        deslocarDia(ultimoDia),
+        '00:00'
       )
     }
-
-    inicio = montarDataApi(
-      form.dataInicio,
-      '00:00'
-    )
-
-    fim = montarDataApi(
-      proximoDia(ultimoDia),
-      '00:00'
-    )
   }
 
-  if (!inicio || !fim) {
-    throw new Error(
-      'Informe datas e horários válidos.'
-    )
+  if (!Object.keys(erros).length && (!inicio || !fim)) {
+    erros.periodo = 'Informe datas e horários válidos.'
   }
 
-  if (fim <= inicio) {
-    throw new Error(
+  if (!Object.keys(erros).length && fim <= inicio) {
+    erros.periodo =
       'O fim do bloqueio deve ser posterior ao início.'
-    )
+  }
+
+  errosCampos.value = erros
+
+  if (Object.keys(erros).length) {
+    return null
   }
 
   return {
@@ -593,6 +749,40 @@ function prepararDados() {
     fim_em: fim,
     motivo: motivo || null
   }
+}
+
+function apresentarErroApi(error) {
+  const campos = {}
+  const gerais = []
+
+  for (const [campo, mensagens] of Object.entries(error?.errors || {})) {
+    const texto = [...new Set(
+      Array.isArray(mensagens) ? mensagens : [mensagens]
+    )].filter(Boolean).join(' ')
+
+    if (!texto) continue
+
+    if (campo === 'inicio_em' || campo === 'fim_em') {
+      campos.periodo = [...new Set(
+        [campos.periodo, texto].filter(Boolean)
+      )].join(' ')
+    } else if (campo === 'motivo') {
+      campos.motivo = texto
+    } else {
+      gerais.push(texto)
+    }
+  }
+
+  errosCampos.value = campos
+
+  erroFormulario.value =
+    [...new Set(gerais)].join(' ') ||
+    (
+      Object.keys(campos).length
+        ? ''
+        : error?.message ||
+          'Não foi possível cadastrar o bloqueio.'
+    )
 }
 
 function bloqueioValido(bloqueio) {
@@ -642,7 +832,7 @@ async function carregarBloqueios() {
 async function salvarBloqueio() {
   if (ocupado.value || erroLista.value) return
 
-  erroFormulario.value = ''
+  limparErros()
   erroExclusao.value = ''
   mensagemSucesso.value = ''
 
@@ -654,6 +844,8 @@ async function salvarBloqueio() {
     erroFormulario.value = error.message
     return
   }
+
+  if (!dados) return
 
   salvando.value = true
 
@@ -683,9 +875,7 @@ async function salvarBloqueio() {
       'Bloqueio cadastrado com sucesso.'
     )
   } catch (error) {
-    erroFormulario.value =
-      error?.message ||
-      'Não foi possível cadastrar o bloqueio.'
+    apresentarErroApi(error)
   } finally {
     salvando.value = false
   }
@@ -752,8 +942,81 @@ function formatarDataLocal(valor) {
   return `${formatarDataCalendario(partes[1])} às ${partes[2]}`
 }
 
+function tipoDoBloqueio(bloqueio) {
+  const inicio = bloqueio.inicio_em
+  const fim = bloqueio.fim_em
+
+  if (
+    inicio.endsWith(' 00:00') &&
+    fim.endsWith(' 00:00')
+  ) {
+    const primeiraData = inicio.slice(0, 10)
+    const ultimaData = deslocarDia(
+      fim.slice(0, 10),
+      -1
+    )
+
+    return primeiraData === ultimaData
+      ? 'Dia inteiro'
+      : 'Vários dias'
+  }
+
+  return 'Por horário'
+}
+
+function descreverBloqueio(bloqueio) {
+  const inicio = bloqueio.inicio_em
+  const fim = bloqueio.fim_em
+
+  const dataInicial = inicio.slice(0, 10)
+  const dataFinal = fim.slice(0, 10)
+
+  const tipo = tipoDoBloqueio(bloqueio)
+
+  if (tipo === 'Dia inteiro') {
+    return formatarDataCalendario(dataInicial)
+  }
+
+  if (tipo === 'Vários dias') {
+    const ultimaData = deslocarDia(dataFinal, -1)
+
+    return (
+      `${formatarDataCalendario(dataInicial)} até ` +
+      formatarDataCalendario(ultimaData)
+    )
+  }
+
+  if (dataInicial === dataFinal) {
+    return (
+      `${formatarDataCalendario(dataInicial)} · ` +
+      `${inicio.slice(11, 16)} às ${fim.slice(11, 16)}`
+    )
+  }
+
+  // Preserva a apresentação de bloqueios antigos
+  // que atravessavam mais de uma data.
+  return (
+    `${formatarDataLocal(inicio)} até ` +
+    formatarDataLocal(fim)
+  )
+}
+
+function classeStatusBloqueio(bloqueio) {
+  const status = statusBloqueio(bloqueio)
+
+  if (status === 'Programado') {
+    return 'vf-block-status-programado'
+  }
+
+  if (status === 'Em andamento') {
+    return 'vf-block-status-ativo'
+  }
+
+  return 'vf-block-status-encerrado'
+}
+
 function statusBloqueio(bloqueio) {
-  const agora = partesDataHora(new Date())
+  const agora = partesDataHora(agoraAtual.value)
 
   if (!agora) return 'Bloqueado'
 
@@ -771,10 +1034,191 @@ function statusBloqueio(bloqueio) {
   return 'Programado'
 }
 
-onMounted(carregarBloqueios)
+onMounted(() => {
+  carregarBloqueios()
+
+  temporizadorStatus = setInterval(() => {
+    agoraAtual.value = new Date()
+  }, 1000)
+})
 
 onUnmounted(() => {
   desmontado = true
+  clearInterval(temporizadorStatus)
   clearTimeout(temporizadorSucesso)
 })
 </script>
+<style scoped>
+.vf-block-invalid {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+
+.vf-block-error {
+  display: block;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fee2e2 !important;
+  color: #b91c1c !important;
+  font-weight: 400;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.vf-block-info {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--vf-primary-light);
+  color: var(--vf-text);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.vf-block-page {
+  min-width: 0;
+  color: var(--vf-text);
+  background: transparent;
+}
+
+.vf-block-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vf-block-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--vf-border);
+  border-radius: 15px;
+  background: var(--vf-surface);
+  box-shadow: var(--vf-shadow-sm);
+}
+
+.vf-block-stat p {
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+}
+
+.vf-block-stat strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--vf-text);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.vf-block-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: var(--vf-primary-light);
+  color: var(--vf-success);
+}
+
+.vf-block-type {
+  min-width: 0;
+}
+
+.vf-block-type[aria-pressed="true"] {
+  border-color: var(--vf-primary) !important;
+  background: var(--vf-primary-light) !important;
+}
+
+.vf-block-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vf-block-item-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.vf-block-label {
+  margin-top: 4px;
+  color: var(--vf-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vf-block-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.vf-block-status-programado {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vf-block-status-ativo {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.vf-block-status-encerrado {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.vf-block-page input,
+.vf-block-page textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .vf-block-stats {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .vf-block-stat {
+    padding: 13px;
+  }
+
+  .vf-block-stat strong {
+    font-size: 21px;
+  }
+
+  .vf-block-item {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .vf-block-item > .vf-block-status {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .vf-block-item > button {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .vf-block-page input,
+  .vf-block-page textarea {
+    font-size: 16px;
+  }
+}
+</style>

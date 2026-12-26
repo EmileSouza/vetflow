@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Tutor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class TutorController extends Controller
@@ -15,8 +16,24 @@ class TutorController extends Controller
                 'veterinario_id',
                 $request->user()->getKey()
             )
+            ->with([
+                'pets' => fn ($query) => $query
+                    ->select([
+                        'id',
+                        'nome',
+                        'especie',
+                        'tutor_id',
+                        'foto_url',
+                    ])
+                    ->orderBy('nome')
+                    ->orderBy('id'),
+            ])
             ->orderBy('nome')
-            ->get();
+            ->get()
+            ->map(
+                fn (Tutor $tutor) =>
+                    $this->formatarTutorComPets($tutor)
+            );
 
         return response()->json([
             'data' => $tutores,
@@ -60,8 +77,8 @@ class TutorController extends Controller
 
         $tutor = new Tutor($validated);
 
-        // Nunca aceitar veterinario_id enviado
-        // pelo navegador.
+        // O proprietario e definido exclusivamente
+        // pelo usuario autenticado.
         $tutor->veterinario_id = $veterinarioId;
 
         $tutor->save();
@@ -76,7 +93,22 @@ class TutorController extends Controller
             $id
         );
 
-        return response()->json($tutor);
+        $tutor->load([
+            'pets' => fn ($query) => $query
+                ->select([
+                    'id',
+                    'nome',
+                    'especie',
+                    'tutor_id',
+                    'foto_url',
+                ])
+                ->orderBy('nome')
+                ->orderBy('id'),
+        ]);
+
+        return response()->json(
+            $this->formatarTutorComPets($tutor)
+        );
     }
 
     public function update(Request $request, string $id)
@@ -137,8 +169,7 @@ class TutorController extends Controller
             $id
         );
 
-        // Evita apagar pets e históricos associados
-        // por causa da exclusão em cascata do banco.
+        // Preserva pets e historicos clinicos.
         if ($tutor->pets()->exists()) {
             return response()->json([
                 'message' =>
@@ -155,14 +186,43 @@ class TutorController extends Controller
         Request $request,
         string $id
     ): Tutor {
-        // Se o tutor pertence a outro veterinário
-        // ou não possui proprietário atribuído,
-        // retorna 404 sem revelar seus dados.
         return Tutor::query()
             ->where(
                 'veterinario_id',
                 $request->user()->getKey()
             )
             ->findOrFail($id);
+    }
+
+    private function formatarTutorComPets(
+        Tutor $tutor
+    ): array {
+        $dados = $tutor->toArray();
+
+        $dados['pets'] = $tutor->pets
+            ->map(function ($pet) {
+                return [
+                    'id' => $pet->id,
+
+                    'nome' => $pet->nome,
+
+                    'especie' => $pet->especie,
+
+                    'tutor_id' => $pet->tutor_id,
+
+                    'foto_publica_url' =>
+                        $pet->foto_url
+                            ? Storage::disk('public')->url(
+                                $pet->foto_url
+                            )
+                            : null,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $dados['pets_count'] = count($dados['pets']);
+
+        return $dados;
     }
 }
